@@ -8,7 +8,8 @@
     "scheme": "tacnamovil",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.glook.tacnamovil"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +19,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.tacnamovil"
+      "package": "com.glook.tacnamovil"
     },
     "web": {
       "output": "server",
@@ -42,7 +43,9 @@
         "expo-build-properties",
         {
           "android": {
-            "buildArchs": ["arm64-v8a"],
+            "buildArchs": [
+              "arm64-v8a"
+            ],
             "usePrecompiledHeaders": true
           }
         }
@@ -51,6 +54,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "245dbfcf-0c7c-470b-863b-ca3dba4ed49c"
+      }
+    },
+    "owner": "glook-pro"
   }
 }
