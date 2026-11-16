@@ -1,0 +1,229 @@
+import type { ComponentRef, RefObject } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+
+import { GlassPanel } from '@/components/glass-panel';
+import { estimateEtaMinutes, type TrackedBus } from '@/domain/bus-tracker';
+import { distanceAlongRoute, type RouteGeometry } from '@/domain/route-geometry';
+import type { BusRoute, RouteStop } from '@/domain/transit';
+
+const ACCENT = '#1B63D6';
+const ARRIVING_METERS = 40;
+
+type StopsPanelProps = {
+  route: BusRoute | null;
+  geometry: RouteGeometry | null;
+  buses: TrackedBus[];
+  onSelectStop: (stop: RouteStop) => void;
+  onClose: () => void;
+  blurTarget: RefObject<ComponentRef<typeof View> | null>;
+};
+
+export function StopsPanel({
+  route,
+  geometry,
+  buses,
+  onSelectStop,
+  onClose,
+  blurTarget,
+}: StopsPanelProps) {
+  const { height } = useWindowDimensions();
+  const stops = route?.stops ?? [];
+
+  return (
+    <GlassPanel title="Paraderos" onClose={onClose} blurTarget={blurTarget}>
+      {route && (
+        <View style={styles.routeChip}>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{route.shortName}</Text>
+          </View>
+          <Text style={styles.routeName}>{route.longName}</Text>
+        </View>
+      )}
+
+      <ScrollView style={[styles.list, { maxHeight: height * 0.38 }]} bounces={false}>
+        {stops.map((stop, index) => (
+          <StopRow
+            key={stop.id}
+            stop={stop}
+            first={index === 0}
+            last={index === stops.length - 1}
+            distance={geometry ? nearestBusDistance(geometry, buses, stop) : null}
+            onPress={() => onSelectStop(stop)}
+          />
+        ))}
+      </ScrollView>
+
+      <View style={styles.summary}>
+        <Text style={styles.summaryText}>
+          {buses.length === 1 ? '1 bus en ruta' : `${buses.length} buses en ruta`}
+        </Text>
+        <View style={styles.live}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveText}>En vivo</Text>
+        </View>
+      </View>
+    </GlassPanel>
+  );
+}
+
+function nearestBusDistance(geometry: RouteGeometry, buses: TrackedBus[], stop: RouteStop) {
+  if (buses.length === 0) {
+    return null;
+  }
+  return Math.min(
+    ...buses.map((bus) => distanceAlongRoute(geometry, bus.routeDistance, stop.shapeDistance))
+  );
+}
+
+type StopRowProps = {
+  stop: RouteStop;
+  first: boolean;
+  last: boolean;
+  /** Metros hasta que llegue el bus más cercano, o `null` si no hay buses. */
+  distance: number | null;
+  onPress: () => void;
+};
+
+function StopRow({ stop, first, last, distance, onPress }: StopRowProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={stop.name}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+      <View style={styles.timeline}>
+        {!first && <View style={[styles.line, styles.lineTop]} />}
+        {!last && <View style={[styles.line, styles.lineBottom]} />}
+        <View style={styles.dot} />
+      </View>
+
+      <Text style={styles.stopName} numberOfLines={1}>
+        {stop.name}
+      </Text>
+
+      <Text style={styles.eta}>{formatEta(distance)}</Text>
+    </Pressable>
+  );
+}
+
+function formatEta(meters: number | null) {
+  if (meters === null) {
+    return '-';
+  }
+  return meters <= ARRIVING_METERS ? 'Llegando' : `${estimateEtaMinutes(meters)} min`;
+}
+
+const ROW_HEIGHT = 52;
+
+const styles = StyleSheet.create({
+  routeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 4,
+  },
+  badge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 10,
+    backgroundColor: ACCENT,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    color: '#FFFFFF',
+  },
+  routeName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: 'rgba(0, 0, 0, 0.6)',
+  },
+  list: {
+    flexGrow: 0,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+  },
+  row: {
+    height: ROW_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+  },
+  rowPressed: {
+    backgroundColor: 'rgba(0, 0, 0, 0.04)',
+  },
+  timeline: {
+    width: 20,
+    height: ROW_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  line: {
+    position: 'absolute',
+    width: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(0, 0, 0, 0.14)',
+  },
+  lineTop: {
+    top: 0,
+    height: ROW_HEIGHT / 2,
+  },
+  lineBottom: {
+    bottom: 0,
+    height: ROW_HEIGHT / 2,
+  },
+  dot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 3,
+    borderColor: ACCENT,
+    backgroundColor: '#FFFFFF',
+  },
+  stopName: {
+    flex: 1,
+    fontSize: 16,
+    color: '#010101',
+  },
+  eta: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: 'rgba(0, 0, 0, 0.5)',
+  },
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+  },
+  summaryText: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#010101',
+  },
+  live: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: '#22A06B',
+  },
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
+  },
+  liveText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+});
