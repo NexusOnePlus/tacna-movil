@@ -5,7 +5,7 @@ import type { RouteGeometry } from '@/domain/route-geometry';
 import type { BusRoute } from '@/domain/transit';
 import { useServices } from '@/services/services-provider';
 
-const STALE_AFTER_MS = 30_000;
+const STALE_AFTER_MS = 15_000;
 const SWEEP_EVERY_MS = 5_000;
 
 type BusesByRoute = { routeId: string; byId: Record<string, TrackedBus> };

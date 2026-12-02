@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,6 +36,7 @@ export function TripPlannerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { places: repository } = useServices();
+  const { destino } = useLocalSearchParams<{ destino?: string }>();
   const { routes } = useRoutes();
 
   const [places, setPlaces] = useState<readonly Place[]>([]);
@@ -52,7 +53,14 @@ export function TripPlannerScreen() {
 
     repository
       .listPlaces()
-      .then((items) => !cancelled && setPlaces(items))
+      .then((items) => {
+        if (cancelled) return;
+        setPlaces(items);
+        if (destino) {
+          const place = items.find((item) => item.id === destino);
+          if (place) setDestination(place);
+        }
+      })
       .catch((cause: unknown) => {
         if (!cancelled) setPlacesError(cause instanceof Error ? cause.message : String(cause));
       });
@@ -60,7 +68,7 @@ export function TripPlannerScreen() {
     return () => {
       cancelled = true;
     };
-  }, [repository]);
+  }, [repository, destino]);
 
   const pickerPlaces = useMemo(
     () => (picking ? places.filter((place) => matchesPlace(place, query)) : []),

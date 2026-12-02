@@ -3,10 +3,11 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, Dimensions, Keyboard, StyleSheet, View } from 'react-native';
+import { BackHandler, Dimensions, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FloatingNavBar } from '@/components/floating-nav-bar';
+import { MicIcon } from '@/components/icons/mic-icon';
 import { SearchBar } from '@/components/search-bar';
 import { TripBar } from '@/components/trip-bar';
 import type { BusRoute } from '@/domain/transit';
@@ -14,6 +15,7 @@ import { PlacesScreen } from '@/features/places/places-screen';
 import { BusCardPanel } from '@/features/routes/bus-card-panel';
 import { RoutesPanel } from '@/features/routes/routes-panel';
 import { useSettings } from '@/features/settings/settings-provider';
+import { VoiceSheet } from '@/features/voice/voice-sheet';
 import { SettingsScreen } from '@/features/settings/settings-screen';
 import { StopsPanel } from '@/features/stops/stops-panel';
 import { useLiveBuses } from '@/features/transit/use-live-buses';
@@ -55,6 +57,7 @@ export function MapScreen() {
   const [query, setQuery] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
+  const [voiceOpen, setVoiceOpen] = useState(false);
 
   const { routes } = useRoutes();
   const { route, geometry } = useRoute(routeId);
@@ -247,10 +250,29 @@ export function MapScreen() {
           />
         )}
 
+        {activeTab === Tab.Map && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buscar por voz"
+            onPress={() => {
+              Keyboard.dismiss();
+              setVoiceOpen(true);
+            }}
+            style={styles.voice}>
+            <MicIcon size={24} />
+          </Pressable>
+        )}
+
         {!keyboardVisible && (
           <FloatingNavBar blurTarget={blurTarget} activeIndex={activeTab} onSelect={changeTab} />
         )}
       </View>
+
+      <VoiceSheet
+        visible={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        blurTarget={blurTarget}
+      />
     </View>
   );
 }
@@ -265,6 +287,20 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: 212,
+  },
+  voice: {
+    alignSelf: 'flex-end',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1B63D6',
+    shadowColor: '#000000',
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
   overlay: {
     position: 'absolute',

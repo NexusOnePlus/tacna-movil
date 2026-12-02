@@ -48,6 +48,14 @@
             "usePrecompiledHeaders": true
           }
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Tacna Móvil usa el micrófono para dictar el lugar al que quieres ir.",
+          "speechRecognitionPermission": "Tacna Móvil transcribe lo que dices para buscar el lugar.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+        }
       ]
     ],
     "experiments": {
