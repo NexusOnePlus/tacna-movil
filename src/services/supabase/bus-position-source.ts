@@ -17,8 +17,9 @@ import type { BusPositionSource } from '../types';
  *   "updated_at": "2026-11-25T12:00:00.000Z" }
  * ```
  *
- * No usa `postgres_changes`: el canal es público y no depende de la publicación
- * `supabase_realtime`. Por eso el feed funciona aunque las tablas estén vacías.
+ * No usa `postgres_changes`: el canal es privado y no depende de la publicación
+ * `supabase_realtime`. La lectura la autoriza la política de `realtime.messages`
+ * para `public`; este cliente entra como `anon` y solo escucha.
  */
 const TOPIC = 'buses-live';
 const EVENT = 'bus-location';
@@ -39,7 +40,7 @@ type RawPayload = {
 export function createRealtimeBusSource(): BusPositionSource {
   return {
     subscribe(route, listener) {
-      const channel = supabase.channel(TOPIC);
+      const channel = supabase.channel(TOPIC, { config: { private: true } });
 
       channel.on('broadcast', { event: EVENT }, ({ payload }) => {
         const position = toVehiclePosition(payload, route.id);
