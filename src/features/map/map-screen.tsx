@@ -1,5 +1,5 @@
 import { Camera, Map } from '@maplibre/maplibre-react-native';
-import { BlurTargetView } from 'expo-blur';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -27,7 +27,6 @@ import { normalizeText } from '@/lib/text';
 import { BusMarker } from './components/bus-marker';
 import { BusPopup } from './components/bus-popup';
 import { BusRouteLine } from './components/bus-route-line';
-import { FollowButton } from './components/follow-button';
 import { RouteStopsLayer } from './components/route-stops-layer';
 import { FOLLOW_ZOOM, TACNA } from './constants';
 import { MAP_STYLE } from './map-style';
@@ -77,8 +76,9 @@ export function MapScreen() {
   const popupBus = popup ? buses.find((bus) => bus.busId === popup.busId) : undefined;
   const followedBus = popupBus ?? buses[0];
 
-  const { cameraRef, following, onRegionIsChanging, retakeFollow, startFollowing, focusOn } =
-    useFollowCamera(followedBus?.location);
+  const { cameraRef, onRegionIsChanging, startFollowing, focusOn } = useFollowCamera(
+    followedBus?.location
+  );
 
   useEffect(() => {
     if (activeTab === Tab.Map) {
@@ -197,7 +197,6 @@ export function MapScreen() {
       <View
         style={[styles.overlay, { paddingBottom: insets.bottom + 16 + keyboardInset }]}
         pointerEvents="box-none">
-        {activeTab === Tab.Map && !following && <FollowButton onPress={retakeFollow} />}
         {activeTab === Tab.Map && (
           <TripBar blurTarget={blurTarget} onPress={() => router.push('/planificar')} />
         )}
@@ -250,21 +249,29 @@ export function MapScreen() {
           />
         )}
 
-        {activeTab === Tab.Map && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Buscar por voz"
-            onPress={() => {
-              Keyboard.dismiss();
-              setVoiceOpen(true);
-            }}
-            style={styles.voice}>
-            <MicIcon size={24} />
-          </Pressable>
-        )}
-
         {!keyboardVisible && (
-          <FloatingNavBar blurTarget={blurTarget} activeIndex={activeTab} onSelect={changeTab} />
+          <View style={styles.bottomRow}>
+            <FloatingNavBar blurTarget={blurTarget} activeIndex={activeTab} onSelect={changeTab} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Buscar por voz"
+              onPress={() => {
+                Keyboard.dismiss();
+                setVoiceOpen(true);
+              }}
+              style={styles.voice}>
+              <BlurView
+                intensity={70}
+                tint="light"
+                blurMethod="dimezisBlurViewSdk31Plus"
+                blurTarget={blurTarget}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
+              <View style={styles.voiceTint} pointerEvents="none" />
+              <MicIcon size={22} color="#010101" />
+            </Pressable>
+          </View>
         )}
       </View>
 
@@ -288,19 +295,32 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: 212,
   },
-  voice: {
-    alignSelf: 'flex-end',
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+  bottomRow: {
+    alignSelf: 'stretch',
+    marginHorizontal: -14,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1B63D6',
+    gap: 8,
+  },
+  voice: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
     shadowColor: '#000000',
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.18,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    elevation: 5,
+  },
+  voiceTint: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(255, 255, 255, 0.32)',
   },
   overlay: {
     position: 'absolute',
