@@ -17,7 +17,8 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.glook.tacnamovil"
+      "package": "com.glook.tacnamovil",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "output": "server",
