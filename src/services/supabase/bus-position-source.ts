@@ -50,9 +50,13 @@ export function createRealtimeBusSource(): BusPositionSource {
         listener(position);
       });
 
-      channel.subscribe((status) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          console.warn(`[buses-live] El canal de Realtime quedó en ${status}.`);
+      channel.subscribe((status, error) => {
+        if (status === 'SUBSCRIBED') {
+          console.log('[buses-live] Suscrito al canal privado.');
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn(
+            `[buses-live] ${status}: ${error?.message ?? 'sin detalle del servidor'}`
+          );
         }
       });
 

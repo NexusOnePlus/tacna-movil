@@ -93,7 +93,7 @@ export function BusCardPanel({
             styles.actionPrimary,
             pressed && styles.actionPressed,
           ]}>
-          <Text style={[styles.actionText, styles.actionTextPrimary]}>Flota RT</Text>
+          <Text style={[styles.actionText, styles.actionTextPrimary]}>En vivo</Text>
         </Pressable>
       </View>
     </Animated.View>
