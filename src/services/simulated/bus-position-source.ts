@@ -7,7 +7,7 @@ import {
 import type { BusRoute, VehiclePosition } from '@/domain/transit';
 import type { KilometersPerHour, Meters, Milliseconds } from '@/lib/units';
 
-import type { BusPositionSource, RouteRepository } from '../types';
+import type { BusPositionSource } from '../types';
 
 const TICK: Milliseconds = 1000;
 const STOP_RADIUS: Meters = 30;
@@ -19,43 +19,36 @@ type SimulatedSourceOptions = {
   busCount?: number;
 };
 
-export function createSimulatedBusSource(
-  routes: RouteRepository,
-  { speedKmh = 42, busCount = 1 }: SimulatedSourceOptions = {}
-): BusPositionSource {
+export function createSimulatedBusSource({
+  speedKmh = 42,
+  busCount = 1,
+}: SimulatedSourceOptions = {}): BusPositionSource {
   return {
-    subscribe(routeId, listener) {
+    subscribe(route, listener) {
       let intervalId: ReturnType<typeof setInterval> | undefined;
-      let cancelled = false;
 
-      routes
-        .getRoute(routeId)
-        .then((route) => {
-          if (cancelled || !route) {
-            return;
+      try {
+        const geometry = buildRouteGeometry(route.shape);
+        const buses = Array.from(
+          { length: busCount },
+          (_, index) =>
+            new SimulatedBus(`sim-${index + 1}`, route, geometry, speedKmh, index / busCount)
+        );
+
+        const emit = () => {
+          const now = Date.now();
+          for (const bus of buses) {
+            listener(bus.tick(now));
           }
+        };
 
-          const geometry = buildRouteGeometry(route.shape);
-          const buses = Array.from(
-            { length: busCount },
-            (_, index) =>
-              new SimulatedBus(`sim-${index + 1}`, route, geometry, speedKmh, index / busCount)
-          );
-
-          const emit = () => {
-            const now = Date.now();
-            for (const bus of buses) {
-              listener(bus.tick(now));
-            }
-          };
-
-          emit();
-          intervalId = setInterval(emit, TICK);
-        })
-        .catch((error: unknown) => console.warn('No se pudo iniciar la simulación:', error));
+        emit();
+        intervalId = setInterval(emit, TICK);
+      } catch (error) {
+        console.warn('No se pudo iniciar la simulación:', error);
+      }
 
       return () => {
-        cancelled = true;
         if (intervalId) {
           clearInterval(intervalId);
         }

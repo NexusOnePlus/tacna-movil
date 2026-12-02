@@ -1,14 +1,15 @@
 import type { ComponentRef, RefObject } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { GlassPanel } from '@/components/glass-panel';
 import type { BusRoute } from '@/domain/transit';
+import { readableInk, tint } from '@/lib/color';
 
-const ACCENT = '#1B63D6';
+const FALLBACK_COLOR = '#1B63D6';
 
 type RoutesPanelProps = {
   routes: readonly BusRoute[];
-  activeRouteId: string;
+  activeRouteId: string | null;
   onSelect: (routeId: string) => void;
   onClose: () => void;
   blurTarget: RefObject<ComponentRef<typeof View> | null>;
@@ -21,11 +22,23 @@ export function RoutesPanel({
   onClose,
   blurTarget,
 }: RoutesPanelProps) {
+  const { height } = useWindowDimensions();
+
   return (
     <GlassPanel title="Rutas" onClose={onClose} blurTarget={blurTarget}>
-      <View style={styles.grid}>
+      {activeRouteId && (
+        <Text style={styles.hint}>Toca la ruta activa otra vez para quitarla.</Text>
+      )}
+      <ScrollView
+        style={[styles.scroll, { maxHeight: height * 0.42 }]}
+        contentContainerStyle={styles.grid}
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        {routes.length === 0 && <Text style={styles.empty}>Sin rutas que coincidan.</Text>}
         {routes.map((route) => {
           const active = route.id === activeRouteId;
+          const color = route.color ?? FALLBACK_COLOR;
 
           return (
             <Pressable
@@ -36,11 +49,14 @@ export function RoutesPanel({
               onPress={() => onSelect(route.id)}
               style={({ pressed }) => [
                 styles.tile,
-                active && styles.tileActive,
+                { backgroundColor: tint(color) },
+                active && { borderColor: color },
                 pressed && styles.tilePressed,
               ]}>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{route.shortName}</Text>
+              <View style={[styles.badge, { backgroundColor: color }]}>
+                <Text style={[styles.badgeText, { color: readableInk(color) }]}>
+                  {route.shortName}
+                </Text>
               </View>
               <Text style={styles.tileLabel} numberOfLines={2}>
                 {route.longName}
@@ -48,16 +64,21 @@ export function RoutesPanel({
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </GlassPanel>
   );
 }
 
+/** Panel de rutas: tiles con el color comercial de cada ruta. */
 const styles = StyleSheet.create({
+  scroll: {
+    flexGrow: 0,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
+    paddingBottom: 2,
   },
   tile: {
     width: '47.5%',
@@ -67,10 +88,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 2,
     borderColor: 'transparent',
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-  },
-  tileActive: {
-    borderColor: ACCENT,
   },
   tilePressed: {
     opacity: 0.8,
@@ -80,17 +97,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: 10,
-    backgroundColor: ACCENT,
   },
   badgeText: {
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.3,
-    color: '#FFFFFF',
   },
   tileLabel: {
     fontSize: 16,
     fontWeight: '600',
     color: '#010101',
+  },
+  empty: {
+    width: '100%',
+    paddingVertical: 24,
+    textAlign: 'center',
+    fontSize: 14,
+    color: 'rgba(0, 0, 0, 0.45)',
+  },
+  hint: {
+    paddingHorizontal: 4,
+    fontSize: 12,
+    color: 'rgba(0, 0, 0, 0.45)',
   },
 });

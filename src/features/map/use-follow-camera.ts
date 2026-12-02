@@ -12,11 +12,30 @@ export function useFollowCamera(target: LngLat | undefined) {
   const lng = target?.[0];
   const lat = target?.[1];
 
+  // El feed en vivo publica cada ~3 s y el simulado cada 1 s. Ajustar la
+  // duración al intervalo real evita que el bus se detenga entre saltos.
+  const lastUpdateRef = useRef(0);
+  const durationRef = useRef(CAMERA_DURATION);
+
   useEffect(() => {
     if (!following || lng === undefined || lat === undefined) {
       return;
     }
-    cameraRef.current?.easeTo({ center: [lng, lat], zoom: FOLLOW_ZOOM, duration: CAMERA_DURATION });
+
+    const now = Date.now();
+    if (lastUpdateRef.current > 0) {
+      const interval = now - lastUpdateRef.current;
+      if (interval > 0) {
+        durationRef.current = Math.min(3000, Math.max(400, interval));
+      }
+    }
+    lastUpdateRef.current = now;
+
+    cameraRef.current?.easeTo({
+      center: [lng, lat],
+      zoom: FOLLOW_ZOOM,
+      duration: durationRef.current,
+    });
   }, [lng, lat, following]);
 
   // Los movimientos hechos por la app llegan con `userInteraction: false`.

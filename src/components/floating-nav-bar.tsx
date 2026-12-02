@@ -15,7 +15,7 @@ const BAR_RADIUS = 24.6;
 const ITEMS = [
   { key: 'mapa', label: 'Mapa' },
   { key: 'rutas', label: 'Rutas' },
-  { key: 'paraderos', label: 'Paraderos' },
+  { key: 'lugares', label: 'Lugares' },
   { key: 'ajustes', label: 'Ajustes' },
 ] as const;
 

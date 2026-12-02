@@ -1,13 +1,17 @@
 import { Camera, Map } from '@maplibre/maplibre-react-native';
 import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, Dimensions, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FloatingNavBar } from '@/components/floating-nav-bar';
 import { SearchBar } from '@/components/search-bar';
-import type { RouteStop } from '@/domain/transit';
+import { TripBar } from '@/components/trip-bar';
+import type { BusRoute } from '@/domain/transit';
+import { PlacesScreen } from '@/features/places/places-screen';
+import { BusCardPanel } from '@/features/routes/bus-card-panel';
 import { RoutesPanel } from '@/features/routes/routes-panel';
 import { useSettings } from '@/features/settings/settings-provider';
 import { SettingsScreen } from '@/features/settings/settings-screen';
@@ -16,13 +20,14 @@ import { useLiveBuses } from '@/features/transit/use-live-buses';
 import { useRoute } from '@/features/transit/use-route';
 import { useRoutes } from '@/features/transit/use-routes';
 import type { LngLat } from '@/lib/geo';
+import { normalizeText } from '@/lib/text';
 
 import { BusMarker } from './components/bus-marker';
 import { BusPopup } from './components/bus-popup';
 import { BusRouteLine } from './components/bus-route-line';
 import { FollowButton } from './components/follow-button';
 import { RouteStopsLayer } from './components/route-stops-layer';
-import { DEFAULT_ROUTE_ID, FOLLOW_ZOOM, TACNA } from './constants';
+import { FOLLOW_ZOOM, TACNA } from './constants';
 import { MAP_STYLE } from './map-style';
 import { Tab } from './tabs';
 import { useFollowCamera } from './use-follow-camera';
@@ -34,17 +39,37 @@ type OpenPopup = {
 };
 
 export function MapScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
+  const windowHeight = useRef(Dimensions.get('window').height);
   const { settings } = useSettings();
 
   const [activeTab, setActiveTab] = useState<number>(Tab.Map);
-  const [routeId, setRouteId] = useState(DEFAULT_ROUTE_ID);
+  const [routeId, setRouteId] = useState<string | null>(null);
+  /** El usuario eligió un bus en la pestaña Rutas: se muestra la card, no el buscador. */
+  const [routePicked, setRoutePicked] = useState(false);
+  const [showStops, setShowStops] = useState(false);
+  const autoSelected = useRef(false);
   const [popup, setPopup] = useState<OpenPopup | null>(null);
+  const [query, setQuery] = useState('');
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
 
   const { routes } = useRoutes();
   const { route, geometry } = useRoute(routeId);
   const buses = useLiveBuses(route, geometry);
+
+  // La primera vez que llegan rutas se elige la primera; si el usuario la quita, no se vuelve a imponer.
+  useEffect(() => {
+    if (autoSelected.current || routeId !== null || routes.length === 0) {
+      return;
+    }
+    autoSelected.current = true;
+    setRouteId(routes[0].id);
+  }, [routeId, routes]);
+
+  const visibleRoutes = query.trim() ? routes.filter((item) => matchesQuery(item, query)) : routes;
 
   const popupBus = popup ? buses.find((bus) => bus.busId === popup.busId) : undefined;
   const followedBus = popupBus ?? buses[0];
@@ -63,18 +88,45 @@ export function MapScreen() {
     return () => subscription.remove();
   }, [activeTab]);
 
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (event) => {
+      // Si la ventana ya se encogió (adjustResize), solo falta descontar
+      // Con edge-to-edge en Android 15 la ventana se encoge y hay que subir todo.
+      const shrunk = Math.max(0, windowHeight.current - Dimensions.get('window').height);
+      setKeyboardInset(Math.max(0, event.endCoordinates.height - shrunk));
+      setKeyboardVisible(true);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardVisible(false);
+      setKeyboardInset(0);
+    });
+
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   const closePanel = () => setActiveTab(Tab.Map);
 
-  const selectRoute = (id: string) => {
-    setRouteId(id);
-    setPopup(null);
-    startFollowing();
-    setActiveTab(Tab.Map);
+  const changeTab = (index: number) => {
+    Keyboard.dismiss();
+    setShowStops(false);
+    setActiveTab(index);
   };
 
-  const selectStop = (stop: RouteStop) => {
-    focusOn(stop.location);
-    setActiveTab(Tab.Map);
+  const selectRoute = (id: string) => {
+    Keyboard.dismiss();
+    setQuery('');
+    setRouteId(id);
+    setRoutePicked(true);
+    setPopup(null);
+    startFollowing();
+  };
+
+  const clearPickedRoute = () => {
+    setRoutePicked(false);
+    setShowStops(false);
   };
 
   return (
@@ -88,6 +140,7 @@ export function MapScreen() {
           logo={false}
           attributionPosition={{ top: 8, right: 8 }}
           preferredFramesPerSecond={60}
+          onPress={() => setPopup(null)}
           onRegionIsChanging={onRegionIsChanging}>
           <Camera
             ref={cameraRef}
@@ -126,17 +179,37 @@ export function MapScreen() {
         />
 
         {activeTab === Tab.Settings && <SettingsScreen />}
+
+        {activeTab === Tab.Places && (
+          <PlacesScreen
+            onSelect={(place) => {
+              Keyboard.dismiss();
+              focusOn(place.location);
+              setActiveTab(Tab.Map);
+            }}
+          />
+        )}
       </BlurTargetView>
 
       <View
-        style={[styles.overlay, { paddingBottom: insets.bottom + 16 }]}
+        style={[styles.overlay, { paddingBottom: insets.bottom + 16 + keyboardInset }]}
         pointerEvents="box-none">
         {activeTab === Tab.Map && !following && <FollowButton onPress={retakeFollow} />}
-        {activeTab === Tab.Map && <SearchBar blurTarget={blurTarget} />}
+        {activeTab === Tab.Map && (
+          <TripBar blurTarget={blurTarget} onPress={() => router.push('/planificar')} />
+        )}
+        {activeTab === Tab.Routes && !routePicked && (
+          <SearchBar
+            blurTarget={blurTarget}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar ruta"
+          />
+        )}
 
-        {activeTab === Tab.Routes && (
+        {activeTab === Tab.Routes && !routePicked && (
           <RoutesPanel
-            routes={routes}
+            routes={visibleRoutes}
             activeRouteId={routeId}
             onSelect={selectRoute}
             onClose={closePanel}
@@ -144,18 +217,39 @@ export function MapScreen() {
           />
         )}
 
-        {activeTab === Tab.Stops && (
-          <StopsPanel
+        {activeTab === Tab.Routes && routePicked && route && !showStops && (
+          <BusCardPanel
             route={route}
-            geometry={geometry}
-            buses={buses}
-            onSelectStop={selectStop}
-            onClose={closePanel}
+            bus={buses[0]}
+            onStops={() => setShowStops(true)}
+            onFleet={() => {
+              startFollowing();
+              setActiveTab(Tab.Map);
+            }}
+            onClose={clearPickedRoute}
             blurTarget={blurTarget}
           />
         )}
 
-        <FloatingNavBar blurTarget={blurTarget} activeIndex={activeTab} onSelect={setActiveTab} />
+        {activeTab === Tab.Routes && routePicked && route && showStops && (
+          <StopsPanel
+            route={route}
+            geometry={geometry}
+            buses={buses}
+            onSelectStop={(stop) => {
+              Keyboard.dismiss();
+              focusOn(stop.location);
+              setShowStops(false);
+              setActiveTab(Tab.Map);
+            }}
+            onClose={() => setShowStops(false)}
+            blurTarget={blurTarget}
+          />
+        )}
+
+        {!keyboardVisible && (
+          <FloatingNavBar blurTarget={blurTarget} activeIndex={activeTab} onSelect={changeTab} />
+        )}
       </View>
     </View>
   );
@@ -181,3 +275,12 @@ const styles = StyleSheet.create({
     gap: 26,
   },
 });
+
+/** Coincidencia simple por código o nombre, sin acentos ni mayúsculas. */
+function matchesQuery(route: BusRoute, query: string): boolean {
+  const needle = normalizeText(query);
+  if (!needle) {
+    return true;
+  }
+  return normalizeText(`${route.shortName} ${route.longName}`).includes(needle);
+}

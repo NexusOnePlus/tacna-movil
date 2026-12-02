@@ -19,7 +19,7 @@ export function useLiveBuses(route: BusRoute | null, geometry: RouteGeometry | n
       return;
     }
 
-    const unsubscribe = busPositions.subscribe(route.id, (position) => {
+    const unsubscribe = busPositions.subscribe(route, (position) => {
       setState((previous) => {
         const byId = previous?.routeId === route.id ? previous.byId : {};
         const tracked = trackBus(route, geometry, position, byId[position.busId]?.routeDistance);

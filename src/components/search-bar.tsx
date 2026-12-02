@@ -5,11 +5,18 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { SearchIcon } from '@/components/icons/search-icon';
 
 type SearchBarProps = {
-
   blurTarget: RefObject<ComponentRef<typeof View> | null>;
+  value?: string;
+  onChangeText?: (value: string) => void;
+  placeholder?: string;
 };
 
-export function SearchBar({ blurTarget }: SearchBarProps) {
+export function SearchBar({
+  blurTarget,
+  value,
+  onChangeText,
+  placeholder = 'UNJBG',
+}: SearchBarProps) {
   return (
     <View style={styles.container}>
       <BlurView
@@ -24,10 +31,13 @@ export function SearchBar({ blurTarget }: SearchBarProps) {
 
       <TextInput
         style={styles.input}
-        placeholder="UNJBG"
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
         placeholderTextColor="rgba(0, 0, 0, 0.5)"
         selectionColor="rgba(0, 0, 0, 0.5)"
         returnKeyType="search"
+        autoCorrect={false}
       />
     </View>
   );
@@ -36,6 +46,7 @@ export function SearchBar({ blurTarget }: SearchBarProps) {
 const styles = StyleSheet.create({
   container: {
     height: 52,
+    alignSelf: 'stretch',
     borderRadius: 20,
     overflow: 'hidden',
     flexDirection: 'row',

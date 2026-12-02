@@ -5,6 +5,7 @@ import { GlassPanel } from '@/components/glass-panel';
 import { estimateEtaMinutes, type TrackedBus } from '@/domain/bus-tracker';
 import { distanceAlongRoute, type RouteGeometry } from '@/domain/route-geometry';
 import type { BusRoute, RouteStop } from '@/domain/transit';
+import { readableInk } from '@/lib/color';
 
 const ACCENT = '#1B63D6';
 const ARRIVING_METERS = 40;
@@ -28,13 +29,14 @@ export function StopsPanel({
 }: StopsPanelProps) {
   const { height } = useWindowDimensions();
   const stops = route?.stops ?? [];
+  const color = route?.color ?? ACCENT;
 
   return (
     <GlassPanel title="Paraderos" onClose={onClose} blurTarget={blurTarget}>
       {route && (
         <View style={styles.routeChip}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{route.shortName}</Text>
+          <View style={[styles.badge, { backgroundColor: color }]}>
+            <Text style={[styles.badgeText, { color: readableInk(color) }]}>{route.shortName}</Text>
           </View>
           <Text style={styles.routeName}>{route.longName}</Text>
         </View>
@@ -47,6 +49,7 @@ export function StopsPanel({
             stop={stop}
             first={index === 0}
             last={index === stops.length - 1}
+            color={color}
             distance={geometry ? nearestBusDistance(geometry, buses, stop) : null}
             onPress={() => onSelectStop(stop)}
           />
@@ -79,12 +82,14 @@ type StopRowProps = {
   stop: RouteStop;
   first: boolean;
   last: boolean;
+  /** Color comercial de la ruta. */
+  color: string;
   /** Metros hasta que llegue el bus más cercano, o `null` si no hay buses. */
   distance: number | null;
   onPress: () => void;
 };
 
-function StopRow({ stop, first, last, distance, onPress }: StopRowProps) {
+function StopRow({ stop, first, last, color, distance, onPress }: StopRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -94,7 +99,7 @@ function StopRow({ stop, first, last, distance, onPress }: StopRowProps) {
       <View style={styles.timeline}>
         {!first && <View style={[styles.line, styles.lineTop]} />}
         {!last && <View style={[styles.line, styles.lineBottom]} />}
-        <View style={styles.dot} />
+        <View style={[styles.dot, { borderColor: color }]} />
       </View>
 
       <Text style={styles.stopName} numberOfLines={1}>

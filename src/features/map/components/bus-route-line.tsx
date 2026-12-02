@@ -6,6 +6,8 @@ import type { BusRoute } from '@/domain/transit';
 const LINE = '#1B63D6';
 
 export function BusRouteLine({ route }: { route: BusRoute }) {
+  const color = route.color ?? LINE;
+
   const feature = useMemo(
     () => ({
       type: 'Feature' as const,
@@ -27,7 +29,7 @@ export function BusRouteLine({ route }: { route: BusRoute }) {
         id={`route-${route.id}-line`}
         type="line"
         layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-        paint={{ 'line-color': LINE, 'line-width': 4.5, 'line-opacity': 0.85 }}
+        paint={{ 'line-color': color, 'line-width': 4.5, 'line-opacity': 0.85 }}
       />
     </GeoJSONSource>
   );

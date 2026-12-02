@@ -1,37 +1,47 @@
 import { Marker } from '@maplibre/maplibre-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { CloseIcon } from '@/components/icons/close-icon';
 import { estimateEtaMinutes, type TrackedBus } from '@/domain/bus-tracker';
 import type { BusRoute } from '@/domain/transit';
+import { readableInk } from '@/lib/color';
 import type { LngLat } from '@/lib/geo';
 import type { Meters } from '@/lib/units';
 
 type BusPopupProps = {
   anchor: LngLat;
-  route: Pick<BusRoute, 'shortName' | 'longName'>;
+  route: Pick<BusRoute, 'shortName' | 'longName' | 'color'>;
   bus: TrackedBus;
   onClose: () => void;
 };
 
 export function BusPopup({ anchor, route, bus, onClose }: BusPopupProps) {
+  const color = route.color ?? '#1B63D6';
+
   return (
-    <Marker lngLat={anchor} anchor="bottom" offset={[0, -34]}>
-      <View style={styles.wrapper}>
+    // Los hijos de un Marker se añaden como vistas nativas fuera del ShadowTree
+    // de React Native, así que el sistema de punteros nunca los elige como
+    // destino: un Pressable aquí dentro no recibe toques. El clic llega por
+    // `onPress` del Marker (mismo camino que usa el marcador del bus), así que
+    // tocar la tarjeta (incluida la X) la descarta.
+    <Marker lngLat={anchor} anchor="bottom" offset={[0, -34]} onPress={onClose}>
+      <View
+        style={styles.wrapper}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={`${route.shortName}, ${route.longName}`}
+        accessibilityHint="Cierra la tarjeta del bus">
         <View style={styles.card}>
           <View style={styles.header}>
-            <View style={styles.lineBadge}>
-              <Text style={styles.lineBadgeText}>{route.shortName}</Text>
+            <View style={[styles.lineBadge, { backgroundColor: color }]}>
+              <Text style={[styles.lineBadgeText, { color: readableInk(color) }]}>
+                {route.shortName}
+              </Text>
             </View>
             <Text style={styles.title}>{route.longName}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar"
-              hitSlop={10}
-              onPress={onClose}
-              style={styles.close}>
+            <View style={styles.close}>
               <CloseIcon />
-            </Pressable>
+            </View>
           </View>
 
           <View style={styles.statusRow}>

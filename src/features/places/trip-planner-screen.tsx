@@ -1,0 +1,580 @@
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ArrowLeftIcon } from '@/components/icons/arrow-left-icon';
+import { SearchIcon } from '@/components/icons/search-icon';
+import {
+  matchesPlace,
+  PLACE_CATEGORY_LABEL,
+  type Place,
+  type PlaceCategory,
+} from '@/domain/place';
+import { planTrips, type Trip, type TripLeg } from '@/domain/trip-planner';
+import { useRoutes } from '@/features/transit/use-routes';
+import { readableInk } from '@/lib/color';
+import { useServices } from '@/services/services-provider';
+
+const ACCENT = '#1B63D6';
+
+const CATEGORY_COLOR: Record<PlaceCategory, string> = {
+  terminal: '#1B63D6',
+  plaza: '#22A06B',
+  mercado: '#D6801E',
+  salud: '#D64545',
+  educacion: '#6B4FD6',
+  banco: '#0E8C8C',
+  ocio: '#C24A9A',
+  servicio: '#6B7280',
+};
+
+type Picking = 'origin' | 'destination' | null;
+
+/** Buscador completo: origen, destino y qué buses tomar. */
+export function TripPlannerScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { places: repository } = useServices();
+  const { routes } = useRoutes();
+
+  const [places, setPlaces] = useState<readonly Place[]>([]);
+  const [placesError, setPlacesError] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<Place | null>(null);
+  const [destination, setDestination] = useState<Place | null>(null);
+  const [picking, setPicking] = useState<Picking>(null);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<readonly Trip[] | null>(null);
+  const [searched, setSearched] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    repository
+      .listPlaces()
+      .then((items) => !cancelled && setPlaces(items))
+      .catch((cause: unknown) => {
+        if (!cancelled) setPlacesError(cause instanceof Error ? cause.message : String(cause));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repository]);
+
+  const pickerPlaces = useMemo(
+    () => (picking ? places.filter((place) => matchesPlace(place, query)) : []),
+    [places, picking, query]
+  );
+
+  const selectPlace = (place: Place) => {
+    if (picking === 'origin') setOrigin(place);
+    if (picking === 'destination') setDestination(place);
+    setPicking(null);
+    setQuery('');
+    setResults(null);
+    setSearched(false);
+  };
+
+  const openingPicker = (field: Exclude<Picking, null>) => {
+    setPicking(field);
+    setQuery('');
+  };
+
+  const swap = () => {
+    setOrigin(destination);
+    setDestination(origin);
+    setResults(null);
+    setSearched(false);
+  };
+
+  const search = () => {
+    if (!origin || !destination) return;
+    setResults(planTrips(routes, origin.location, destination.location));
+    setSearched(true);
+  };
+
+  const samePlace = Boolean(origin && destination && origin.id === destination.id);
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 },
+        ]}
+        keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            hitSlop={8}
+            onPress={() => router.back()}
+            style={styles.back}>
+            <ArrowLeftIcon />
+          </Pressable>
+          <View style={styles.headerText}>
+            <Text style={styles.eyebrow}>Buscador</Text>
+            <Text style={styles.title}>¿A dónde vas?</Text>
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          <Field
+            label="Origen"
+            value={origin?.name}
+            placeholder="Elige el punto de partida"
+            accent="#22A06B"
+            onPress={() => openingPicker('origin')}
+          />
+          <View style={styles.divider} />
+          <Field
+            label="Destino"
+            value={destination?.name}
+            placeholder="Elige a dónde vas"
+            accent="#D64545"
+            onPress={() => openingPicker('destination')}
+          />
+        </View>
+
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Invertir origen y destino"
+            onPress={swap}
+            style={styles.secondary}>
+            <Text style={styles.secondaryText}>Invertir</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buscar buses"
+            disabled={!origin || !destination || samePlace}
+            onPress={search}
+            style={({ pressed }) => [
+              styles.primary,
+              (!origin || !destination || samePlace) && styles.primaryDisabled,
+              pressed && styles.primaryPressed,
+            ]}>
+            <Text style={styles.primaryText}>Buscar buses</Text>
+          </Pressable>
+        </View>
+
+        {placesError && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>No se pudieron cargar los lugares: {placesError}</Text>
+          </View>
+        )}
+
+        {picking ? (
+          <View style={styles.picker}>
+            <View style={styles.search}>
+              <SearchIcon size={20} />
+              <TextInput
+                style={styles.searchInput}
+                value={query}
+                onChangeText={setQuery}
+                placeholder={picking === 'origin' ? 'Buscar origen' : 'Buscar destino'}
+                placeholderTextColor="rgba(0, 0, 0, 0.4)"
+                selectionColor="rgba(0, 0, 0, 0.5)"
+                autoCorrect={false}
+                autoFocus
+                returnKeyType="search"
+              />
+            </View>
+
+            <View style={styles.card}>
+              {pickerPlaces.length === 0 ? (
+                <Text style={styles.empty}>Ningún lugar coincide.</Text>
+              ) : (
+                pickerPlaces.map((place) => (
+                  <Pressable
+                    key={place.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={place.name}
+                    onPress={() => selectPlace(place)}
+                    style={({ pressed }) => [styles.placeRow, pressed && styles.rowPressed]}>
+                    <View
+                      style={[styles.dot, { backgroundColor: CATEGORY_COLOR[place.category] }]}
+                    />
+                    <View style={styles.placeText}>
+                      <Text style={styles.placeName} numberOfLines={1}>
+                        {place.name}
+                      </Text>
+                      <Text style={styles.placeMeta} numberOfLines={1}>
+                        {place.address} · {PLACE_CATEGORY_LABEL[place.category]}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))
+              )}
+            </View>
+          </View>
+        ) : (
+          <View style={styles.results}>
+            {!searched ? (
+              <Text style={styles.hint}>
+                Elige un origen y un destino para ver qué buses tomar.
+              </Text>
+            ) : samePlace ? (
+              <Text style={styles.hint}>El origen y el destino son el mismo lugar.</Text>
+            ) : results && results.length > 0 ? (
+              results.map((trip, index) => (
+                <TripCard key={`${trip.kind}-${index}`} trip={trip} />
+              ))
+            ) : (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>Sin viaje directo</Text>
+                <Text style={styles.emptyText}>
+                  {routes.length <= 1
+                    ? 'La app solo tiene el catálogo local. Con el panel conectado se evalúan todas las rutas y sus transbordos.'
+                    : 'No encontramos una ruta ni un transbordo cerca de ambos puntos. Prueba con otro lugar.'}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {!picking && (
+          <Text style={styles.footnote}>
+            {routes.length} {routes.length === 1 ? 'ruta cargada' : 'rutas cargadas'} · paraderos a
+            menos de 700 m y transbordos a menos de 350 m.
+          </Text>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function Field({
+  label,
+  value,
+  placeholder,
+  accent,
+  onPress,
+}: {
+  label: string;
+  value?: string;
+  placeholder: string;
+  accent: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.field, pressed && styles.rowPressed]}>
+      <View style={[styles.dot, { backgroundColor: accent }]} />
+      <View style={styles.fieldText}>
+        <Text style={styles.fieldLabel}>{label}</Text>
+        <Text style={[styles.fieldValue, !value && styles.fieldPlaceholder]} numberOfLines={1}>
+          {value ?? placeholder}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function TripCard({ trip }: { trip: Trip }) {
+  if (trip.kind === 'direct') {
+    return (
+      <View style={styles.card}>
+        <View style={styles.tripHeader}>
+          <RouteBadge leg={trip.leg} />
+          <Text style={styles.tripKind}>Directo</Text>
+        </View>
+        <Text style={styles.tripStops} numberOfLines={2}>
+          Sube en {trip.leg.board.name} · baja en {trip.leg.alight.name}
+        </Text>
+        <Text style={styles.tripMeta}>
+          {formatWalk(trip.leg.walk)} a pie · {formatMeters(trip.leg.rideMeters)} a bordo
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.tripHeader}>
+        <RouteBadge leg={trip.first} />
+        <Text style={styles.plus}>+</Text>
+        <RouteBadge leg={trip.second} />
+        <Text style={styles.tripKind}>Con transbordo</Text>
+      </View>
+      <Text style={styles.tripStops} numberOfLines={3}>
+        {trip.first.board.name} → {trip.first.alight.name} · camina{' '}
+        {formatMeters(trip.transferMeters)} → toma {trip.second.route.shortName} en{' '}
+        {trip.second.board.name}
+      </Text>
+      <Text style={styles.tripMeta}>
+        {formatWalk(trip.first.walk + trip.second.walk + trip.transferMeters)} a pie ·{' '}
+        {formatMeters(trip.first.rideMeters + trip.second.rideMeters)} a bordo
+      </Text>
+    </View>
+  );
+}
+
+function RouteBadge({ leg }: { leg: TripLeg }) {
+  const color = leg.route.color ?? ACCENT;
+  return (
+    <View style={[styles.badge, { backgroundColor: color }]}>
+      <Text style={[styles.badgeText, { color: readableInk(color) }]}>
+        {leg.route.shortName}
+      </Text>
+    </View>
+  );
+}
+
+function formatMeters(meters: number): string {
+  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+}
+
+function formatWalk(meters: number): string {
+  return `${Math.max(1, Math.round(meters / 80))} min`;
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#F3F0EA',
+  },
+  content: {
+    paddingHorizontal: 20,
+    gap: 16,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 4,
+  },
+  back: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  headerText: {
+    flex: 1,
+  },
+  eyebrow: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: 'rgba(0, 0, 0, 0.45)',
+  },
+  title: {
+    fontSize: 30,
+    fontWeight: '700',
+    color: '#010101',
+  },
+  card: {
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+  },
+  field: {
+    minHeight: 62,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  fieldText: {
+    flex: 1,
+    gap: 2,
+  },
+  fieldLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: 'rgba(0, 0, 0, 0.4)',
+  },
+  fieldValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#010101',
+  },
+  fieldPlaceholder: {
+    fontWeight: '400',
+    color: 'rgba(0, 0, 0, 0.45)',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(0, 0, 0, 0.12)',
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  secondary: {
+    height: 46,
+    paddingHorizontal: 18,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  secondaryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#010101',
+  },
+  primary: {
+    flex: 1,
+    height: 46,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#010101',
+  },
+  primaryDisabled: {
+    opacity: 0.35,
+  },
+  primaryPressed: {
+    opacity: 0.8,
+  },
+  primaryText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  notice: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 16,
+    backgroundColor: 'rgba(214, 128, 30, 0.12)',
+  },
+  noticeText: {
+    fontSize: 13,
+    color: '#8A4B00',
+  },
+  picker: {
+    gap: 12,
+  },
+  search: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#010101',
+    paddingVertical: 0,
+    includeFontPadding: false,
+  },
+  placeRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  rowPressed: {
+    opacity: 0.55,
+  },
+  placeText: {
+    flex: 1,
+    gap: 2,
+  },
+  placeName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#010101',
+  },
+  placeMeta: {
+    fontSize: 12,
+    color: 'rgba(0, 0, 0, 0.5)',
+  },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  results: {
+    gap: 10,
+  },
+  hint: {
+    paddingHorizontal: 6,
+    fontSize: 14,
+    lineHeight: 20,
+    color: 'rgba(0, 0, 0, 0.5)',
+  },
+  emptyCard: {
+    padding: 16,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#010101',
+  },
+  emptyText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: 'rgba(0, 0, 0, 0.5)',
+  },
+  empty: {
+    paddingVertical: 18,
+    fontSize: 14,
+    color: 'rgba(0, 0, 0, 0.5)',
+  },
+  tripHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 14,
+    paddingBottom: 8,
+  },
+  badge: {
+    minWidth: 40,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  badgeText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  plus: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: 'rgba(0, 0, 0, 0.4)',
+  },
+  tripKind: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: 'rgba(0, 0, 0, 0.45)',
+  },
+  tripStops: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#010101',
+    paddingBottom: 4,
+  },
+  tripMeta: {
+    fontSize: 12,
+    color: 'rgba(0, 0, 0, 0.5)',
+    paddingBottom: 14,
+  },
+  footnote: {
+    paddingHorizontal: 6,
+    fontSize: 11,
+    lineHeight: 16,
+    color: 'rgba(0, 0, 0, 0.4)',
+  },
+});

@@ -13,11 +13,15 @@ type UseRouteResult = {
   error: Error | null;
 };
 
-export function useRoute(routeId: string): UseRouteResult {
+export function useRoute(routeId: string | null): UseRouteResult {
   const { routes } = useServices();
   const [loaded, setLoaded] = useState<LoadedRoute | null>(null);
 
   useEffect(() => {
+    if (!routeId) {
+      return;
+    }
+
     let cancelled = false;
 
     routes
@@ -38,7 +42,7 @@ export function useRoute(routeId: string): UseRouteResult {
     };
   }, [routes, routeId]);
 
-  const current = loaded?.routeId === routeId ? loaded : null;
+  const current = routeId && loaded?.routeId === routeId ? loaded : null;
   const loadedRoute = current?.route ?? null;
 
   const built = useMemo(() => {
