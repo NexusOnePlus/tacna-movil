@@ -264,15 +264,23 @@ function toStops(rows: readonly StopRow[], geometry: RouteGeometry): RouteStop[]
     return null;
   }
 
+  // `stop_order` manda: la proyección solo calcula la distancia. Sin esto, una
+  // parada sobre una calle que el circuito recorre dos veces puede saltar al
+  // otro paso y romper el sentido del viaje.
+  const ordered = [...rows].sort((a, b) => a.stop_order - b.stop_order);
   const stops: RouteStop[] = [];
-  for (const row of rows) {
+  let previous = 0;
+
+  for (const row of ordered) {
     const location = toPoint(row.geometry?.coordinates);
     if (!location) {
       continue;
     }
 
-    // `projectOnRoute` da la distancia sobre el trazo que usan la cámara y la próxima parada.
-    const { distance } = projectOnRoute(geometry, location);
+    const projection = projectOnRoute(geometry, location, previous);
+    const distance = Math.max(projection.distance, previous);
+    previous = distance;
+
     stops.push({
       id: row.id,
       name: row.name,
@@ -282,7 +290,7 @@ function toStops(rows: readonly StopRow[], geometry: RouteGeometry): RouteStop[]
     });
   }
 
-  return stops.sort((a, b) => a.shapeDistance - b.shapeDistance);
+  return stops;
 }
 
 function toShape(geometry: LineGeometry | null): LngLat[] | null {
