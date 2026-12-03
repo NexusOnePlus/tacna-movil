@@ -15,6 +15,7 @@ import {
 import { planTrips, type Trip, type TripLeg } from '@/domain/trip-planner';
 import { useRoutes } from '@/features/transit/use-routes';
 import { readableInk } from '@/lib/color';
+import { distanceBetween } from '@/lib/geo';
 import { useServices } from '@/services/services-provider';
 
 const ACCENT = '#1B63D6';
@@ -277,9 +278,14 @@ export function TripPlannerScreen() {
               </Text>
             ) : samePlace ? (
               <Text style={styles.hint}>El origen y el destino son el mismo lugar.</Text>
-            ) : results && results.length > 0 ? (
+            ) : results && results.length > 0 && origin && destination ? (
               results.map((trip, index) => (
-                <TripCard key={`${trip.kind}-${index}`} trip={trip} />
+                <TripCard
+                  key={`${trip.kind}-${index}`}
+                  trip={trip}
+                  origin={origin}
+                  destination={destination}
+                />
               ))
             ) : (
               <View style={styles.emptyCard}>
@@ -335,23 +341,41 @@ function Field({
   );
 }
 
-function TripCard({ trip }: { trip: Trip }) {
+function TripCard({
+  trip,
+  origin,
+  destination,
+}: {
+  trip: Trip;
+  origin: Place;
+  destination: Place;
+}) {
   if (trip.kind === 'direct') {
+    const walkToBoard = distanceBetween(origin.location, trip.leg.board.location);
+    const walkFromAlight = distanceBetween(trip.leg.alight.location, destination.location);
+
     return (
       <View style={styles.card}>
         <View style={styles.tripHeader}>
           <RouteBadge leg={trip.leg} />
           <Text style={styles.tripKind}>Directo</Text>
         </View>
-        <Text style={styles.tripStops} numberOfLines={2}>
-          Sube en {trip.leg.board.name} · baja en {trip.leg.alight.name}
+        <Text style={styles.tripStops} numberOfLines={3}>
+          Camina {formatMeters(walkToBoard)} a {trip.leg.board.name} · sube · baja en{' '}
+          {trip.leg.alight.name} · camina {formatMeters(walkFromAlight)}
         </Text>
         <Text style={styles.tripMeta}>
-          {formatWalk(trip.leg.walk)} a pie · {formatMeters(trip.leg.rideMeters)} a bordo
+          {formatWalk(walkToBoard + walkFromAlight)} a pie ·{' '}
+          {formatMeters(trip.leg.rideMeters)} a bordo
         </Text>
       </View>
     );
   }
+
+  const walkToFirst = distanceBetween(origin.location, trip.first.board.location);
+  const walkToSecond = distanceBetween(trip.first.alight.location, trip.second.board.location);
+  const walkFromSecond = distanceBetween(trip.second.alight.location, destination.location);
+  const totalWalk = walkToFirst + walkToSecond + walkFromSecond;
 
   return (
     <View style={styles.card}>
@@ -362,12 +386,13 @@ function TripCard({ trip }: { trip: Trip }) {
         <Text style={styles.tripKind}>Con transbordo</Text>
       </View>
       <Text style={styles.tripStops} numberOfLines={3}>
-        {trip.first.board.name} → {trip.first.alight.name} · camina{' '}
-        {formatMeters(trip.transferMeters)} → toma {trip.second.route.shortName} en{' '}
-        {trip.second.board.name}
+        Camina {formatMeters(walkToFirst)} a {trip.first.board.name} · {trip.first.route.shortName}{' '}
+        hasta {trip.first.alight.name} · camina {formatMeters(walkToSecond)} ·{' '}
+        {trip.second.route.shortName} hasta {trip.second.alight.name} · camina{' '}
+        {formatMeters(walkFromSecond)}
       </Text>
       <Text style={styles.tripMeta}>
-        {formatWalk(trip.first.walk + trip.second.walk + trip.transferMeters)} a pie ·{' '}
+        {formatWalk(totalWalk)} a pie ·{' '}
         {formatMeters(trip.first.rideMeters + trip.second.rideMeters)} a bordo
       </Text>
     </View>
