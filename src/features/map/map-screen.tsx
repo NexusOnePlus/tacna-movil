@@ -178,6 +178,7 @@ export function MapScreen() {
     setRoutePicked(true);
     setPopup(null);
     startFollowing();
+    setStoredSelection(id);
     void writeRouteSelection(id);
   };
 
@@ -187,7 +188,9 @@ export function MapScreen() {
     setRoutePicked(false);
     setShowStops(false);
     setPopup(null);
+    setStoredSelection(NO_ROUTE);
     void writeRouteSelection(null);
+    if (userLocation) focusOn(userLocation);
   };
 
   return (
