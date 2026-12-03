@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -46,6 +46,7 @@ export function TripPlannerScreen() {
   const [placesError, setPlacesError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const autoLocated = useRef(false);
   const [origin, setOrigin] = useState<Place | null>(null);
   const [destination, setDestination] = useState<Place | null>(null);
   const [picking, setPicking] = useState<Picking>(null);
@@ -94,7 +95,7 @@ export function TripPlannerScreen() {
     setQuery('');
   };
 
-  async function useMyLocation() {
+  const locate = useCallback(async (auto = false) => {
     setLocating(true);
     setLocationError(null);
 
@@ -109,13 +110,15 @@ export function TripPlannerScreen() {
         accuracy: Location.Accuracy.Balanced,
       });
 
-      setOrigin({
+      const place: Place = {
         id: 'current-location',
         name: 'Mi ubicación',
         category: 'servicio',
         address: 'Ubicación actual',
         location: [position.coords.longitude, position.coords.latitude],
-      });
+      };
+
+      setOrigin((current) => (auto && current ? current : place));
       setResults(null);
       setSearched(false);
     } catch {
@@ -123,7 +126,15 @@ export function TripPlannerScreen() {
     } finally {
       setLocating(false);
     }
-  }
+  }, []);
+
+  // Al abrir el planificador, el origen es la ubicación actual.
+  useEffect(() => {
+    if (autoLocated.current) return;
+    autoLocated.current = true;
+    // El setState de locate() ocurre después del permiso, no en el cuerpo del efecto.
+    void locate(true);
+  }, [locate]);
 
   const swap = () => {
     setOrigin(destination);
@@ -193,7 +204,7 @@ export function TripPlannerScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Usar mi ubicación como origen"
-          onPress={useMyLocation}
+          onPress={() => locate()}
           disabled={locating}
           style={({ pressed }) => [styles.locate, pressed && styles.rowPressed]}>
           <Text style={styles.locateText}>
