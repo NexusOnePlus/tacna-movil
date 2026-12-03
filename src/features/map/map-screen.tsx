@@ -161,12 +161,14 @@ export function MapScreen() {
   const changeTab = (index: number) => {
     Keyboard.dismiss();
     setShowStops(false);
+    if (index !== Tab.Map && trip) closeTrip();
     setActiveTab(index);
   };
 
   const selectRoute = (id: string) => {
     Keyboard.dismiss();
     setQuery('');
+    if (trip) closeTrip();
     autoSelected.current = true;
     setRouteId(id);
     setRoutePicked(true);
@@ -204,20 +206,21 @@ export function MapScreen() {
             maxZoom={18}
           />
 
-          {route && settings.showRoute && <BusRouteLine route={route} />}
+          {route && settings.showRoute && !trip && <BusRouteLine route={route} />}
           {trip && <TripOverlay trip={trip} />}
 
-          {buses.map((bus) => (
-            <BusMarker
-              key={bus.busId}
-              position={bus.location}
-              bearing={bus.bearing}
-              stopped={bus.stopped}
-              onPress={() => setPopup({ busId: bus.busId, anchor: bus.location })}
-            />
-          ))}
+          {!trip &&
+            buses.map((bus) => (
+              <BusMarker
+                key={bus.busId}
+                position={bus.location}
+                bearing={bus.bearing}
+                stopped={bus.stopped}
+                onPress={() => setPopup({ busId: bus.busId, anchor: bus.location })}
+              />
+            ))}
 
-          {route && popup && popupBus && (
+          {route && popup && popupBus && !trip && (
             <BusPopup
               anchor={popup.anchor}
               route={route}
@@ -281,6 +284,7 @@ export function MapScreen() {
             bus={buses[0]}
             onStops={() => setShowStops(true)}
             onFleet={() => {
+              if (trip) closeTrip();
               startFollowing();
               setActiveTab(Tab.Map);
             }}
