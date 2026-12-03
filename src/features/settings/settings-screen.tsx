@@ -32,11 +32,6 @@ export function SettingsScreen() {
             value={settings.showRoute}
             onChange={(showRoute) => update({ showRoute })}
           />
-          <SwitchRow
-            label="Mostrar paradas"
-            value={settings.showStops}
-            onChange={(showStops) => update({ showStops })}
-          />
         </Section>
 
         <Section title="Conductor">

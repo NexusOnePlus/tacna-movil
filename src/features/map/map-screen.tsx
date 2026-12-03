@@ -31,7 +31,6 @@ import { normalizeText } from '@/lib/text';
 import { BusMarker } from './components/bus-marker';
 import { BusPopup } from './components/bus-popup';
 import { BusRouteLine } from './components/bus-route-line';
-import { RouteStopsLayer } from './components/route-stops-layer';
 import { FOLLOW_ZOOM, TACNA } from './constants';
 import { MAP_STYLE } from './map-style';
 import { Tab } from './tabs';
@@ -206,8 +205,6 @@ export function MapScreen() {
           />
 
           {route && settings.showRoute && <BusRouteLine route={route} />}
-          {route && settings.showStops && <RouteStopsLayer route={route} />}
-
           {trip && <TripOverlay trip={trip} />}
 
           {buses.map((bus) => (

@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 
 export type Settings = {
   showRoute: boolean;
-  showStops: boolean;
 };
 
 type SettingsContextValue = {
@@ -10,7 +9,7 @@ type SettingsContextValue = {
   update: (patch: Partial<Settings>) => void;
 };
 
-const DEFAULT_SETTINGS: Settings = { showRoute: true, showStops: true };
+const DEFAULT_SETTINGS: Settings = { showRoute: true };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
