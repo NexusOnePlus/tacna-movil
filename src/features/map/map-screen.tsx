@@ -15,6 +15,8 @@ import { PlacesScreen } from '@/features/places/places-screen';
 import { BusCardPanel } from '@/features/routes/bus-card-panel';
 import { RoutesPanel } from '@/features/routes/routes-panel';
 import { useSettings } from '@/features/settings/settings-provider';
+import { useCurrentLocation } from './use-current-location';
+import { UserMarker } from './components/user-marker';
 import { TripOverlay } from '@/features/trips/trip-overlay';
 import { TripPanel } from '@/features/trips/trip-panel';
 import { closeTrip, useActiveTrip } from '@/features/trips/trip-store';
@@ -62,6 +64,7 @@ export function MapScreen() {
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [storedSelection, setStoredSelection] = useState<string | null | undefined>(undefined);
   const trip = useActiveTrip();
+  const userLocation = useCurrentLocation();
 
   const { routes } = useRoutes();
   const { route, geometry } = useRoute(routeId);
@@ -219,6 +222,8 @@ export function MapScreen() {
                 onPress={() => setPopup({ busId: bus.busId, anchor: bus.location })}
               />
             ))}
+
+          {userLocation && <UserMarker position={userLocation} />}
 
           {route && popup && popupBus && !trip && (
             <BusPopup

@@ -47,6 +47,7 @@ export function TripPlannerScreen() {
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const autoLocated = useRef(false);
+  const autoSearched = useRef(false);
   const [origin, setOrigin] = useState<Place | null>(null);
   const [destination, setDestination] = useState<Place | null>(null);
   const [picking, setPicking] = useState<Picking>(null);
@@ -156,6 +157,14 @@ export function TripPlannerScreen() {
       else router.replace('/');
     }
   };
+
+  // Voz: destino + ubicación actual -> mostrar opciones sin pasar por el formulario.
+  useEffect(() => {
+    if (autoSearched.current || !destino || !origin || !destination) return;
+    autoSearched.current = true;
+    // El setState de search() ocurre después de tener los dos puntos.
+    search();
+  }, [destino, origin, destination, search]);
 
   const samePlace = Boolean(origin && destination && origin.id === destination.id);
   const routesWithStops = routes.filter((route) => route.stops.length > 0).length;
