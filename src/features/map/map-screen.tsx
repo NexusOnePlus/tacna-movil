@@ -22,6 +22,7 @@ import { useLiveBuses } from '@/features/transit/use-live-buses';
 import { useRoute } from '@/features/transit/use-route';
 import { useRoutes } from '@/features/transit/use-routes';
 import type { LngLat } from '@/lib/geo';
+import { NO_ROUTE, readRouteSelection, writeRouteSelection } from '@/lib/route-selection';
 import { normalizeText } from '@/lib/text';
 
 import { BusMarker } from './components/bus-marker';
@@ -57,19 +58,44 @@ export function MapScreen() {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [storedSelection, setStoredSelection] = useState<string | null | undefined>(undefined);
 
   const { routes } = useRoutes();
   const { route, geometry } = useRoute(routeId);
   const buses = useLiveBuses(route, geometry);
 
-  // La primera vez que llegan rutas se elige la primera; si el usuario la quita, no se vuelve a imponer.
   useEffect(() => {
-    if (autoSelected.current || routeId !== null || routes.length === 0) {
+    let cancelled = false;
+    void readRouteSelection().then((value) => {
+      if (!cancelled) setStoredSelection(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Respeta la última elección: si el usuario quitó la ruta, no se vuelve a imponer.
+  /* eslint-disable react-hooks/set-state-in-effect -- restaurar la selección guardada es una inicialización */
+  useEffect(() => {
+    if (storedSelection === undefined) return;
+    if (storedSelection === NO_ROUTE) return;
+
+    if (storedSelection) {
+      if (routes.some((route) => route.id === storedSelection)) {
+        setRouteId(storedSelection);
+        setRoutePicked(true);
+      } else if (!autoSelected.current && routes.length > 0) {
+        autoSelected.current = true;
+        setRouteId(routes[0].id);
+      }
       return;
     }
+
+    if (autoSelected.current || routeId !== null || routes.length === 0) return;
     autoSelected.current = true;
     setRouteId(routes[0].id);
-  }, [routeId, routes]);
+  }, [storedSelection, routes, routeId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const visibleRoutes = query.trim() ? routes.filter((item) => matchesQuery(item, query)) : routes;
 
@@ -121,15 +147,21 @@ export function MapScreen() {
   const selectRoute = (id: string) => {
     Keyboard.dismiss();
     setQuery('');
+    autoSelected.current = true;
     setRouteId(id);
     setRoutePicked(true);
     setPopup(null);
     startFollowing();
+    void writeRouteSelection(id);
   };
 
-  const clearPickedRoute = () => {
+  const deselectRoute = () => {
+    autoSelected.current = true;
+    setRouteId(null);
     setRoutePicked(false);
     setShowStops(false);
+    setPopup(null);
+    void writeRouteSelection(null);
   };
 
   return (
@@ -228,7 +260,7 @@ export function MapScreen() {
               startFollowing();
               setActiveTab(Tab.Map);
             }}
-            onClose={clearPickedRoute}
+            onClose={deselectRoute}
             blurTarget={blurTarget}
           />
         )}
