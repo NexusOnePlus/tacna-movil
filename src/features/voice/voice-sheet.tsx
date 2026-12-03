@@ -1,4 +1,5 @@
 import { BlurView } from 'expo-blur';
+import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import {
@@ -21,6 +22,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CloseIcon } from '@/components/icons/close-icon';
 import { MicIcon } from '@/components/icons/mic-icon';
 import type { Place } from '@/domain/place';
+import { planTrips } from '@/domain/trip-planner';
+import { useRoutes } from '@/features/transit/use-routes';
+import { openTrip } from '@/features/trips/trip-store';
 import { useServices } from '@/services/services-provider';
 
 import { matchPlaces } from './match-place';
@@ -41,6 +45,7 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { places: repository } = useServices();
+  const { routes } = useRoutes();
 
   const [places, setPlaces] = useState<readonly Place[]>([]);
   const [transcript, setTranscript] = useState('');
@@ -134,10 +139,34 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
   const matches = useMemo(() => matchPlaces(transcript, places), [transcript, places]);
   const selected = matches.find((place) => place.id === selectedId) ?? matches[0] ?? null;
 
-  function send() {
+  async function send() {
     if (!selected) return;
     ExpoSpeechRecognitionModule.stop();
     onClose();
+
+    const permission = await Location.getForegroundPermissionsAsync();
+    if (permission.granted) {
+      try {
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        const origin: Place = {
+          id: 'current-location',
+          name: 'Mi ubicación',
+          category: 'servicio',
+          address: 'Ubicación actual',
+          location: [position.coords.longitude, position.coords.latitude],
+        };
+        const trips = planTrips(routes, origin.location, selected.location);
+        if (trips.length > 0) {
+          openTrip(origin, selected, trips);
+          return;
+        }
+      } catch {
+        // Sin GPS se cae al formulario.
+      }
+    }
+
     router.push({ pathname: '/planificar', params: { destino: selected.id } });
   }
 
@@ -244,7 +273,7 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
               <Text style={styles.secondaryText}>Cancelar</Text>
             </Pressable>
             <Pressable
-              onPress={send}
+              onPress={() => void send()}
               disabled={!selected}
               style={[styles.primary, !selected && styles.primaryDisabled]}>
               <Text style={styles.primaryText}>Enviar</Text>

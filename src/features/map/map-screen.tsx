@@ -3,10 +3,11 @@ import { BlurTargetView, BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, Dimensions, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Dimensions, Keyboard, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FloatingNavBar } from '@/components/floating-nav-bar';
+import { LocateIcon } from '@/components/icons/locate-icon';
 import { MicIcon } from '@/components/icons/mic-icon';
 import { SearchBar } from '@/components/search-bar';
 import { TripBar } from '@/components/trip-bar';
@@ -198,7 +199,7 @@ export function MapScreen() {
           mapStyle={MAP_STYLE}
           androidView="texture"
           logo={false}
-          attributionPosition={{ top: 8, right: 8 }}
+          attributionPosition={{ top: 8, left: 8 }}
           preferredFramesPerSecond={60}
           onPress={() => setPopup(null)}
           onRegionIsChanging={onRegionIsChanging}>
@@ -340,6 +341,17 @@ export function MapScreen() {
         )}
       </View>
 
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={userLocation ? 'Centrar en mi ubicación' : 'Abrir ajustes de ubicación'}
+        onPress={() => {
+          if (userLocation) focusOn(userLocation);
+          else void Linking.openSettings();
+        }}
+        style={[styles.location, { top: insets.top + 12 }]}>
+        <LocateIcon size={20} color={userLocation ? '#1B63D6' : 'rgba(0, 0, 0, 0.4)'} />
+      </Pressable>
+
       <VoiceSheet
         visible={voiceOpen}
         onClose={() => setVoiceOpen(false)}
@@ -386,6 +398,21 @@ const styles = StyleSheet.create({
   voiceTint: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(255, 255, 255, 0.32)',
+  },
+  location: {
+    position: 'absolute',
+    right: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    shadowColor: '#000000',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
   },
   overlay: {
     position: 'absolute',

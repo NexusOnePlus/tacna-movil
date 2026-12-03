@@ -144,7 +144,7 @@ export function TripPlannerScreen() {
     setSearched(false);
   };
 
-  const search = () => {
+  const search = useCallback(() => {
     if (!origin || !destination) return;
 
     const trips = planTrips(routes, origin.location, destination.location);
@@ -156,7 +156,7 @@ export function TripPlannerScreen() {
       if (router.canGoBack()) router.back();
       else router.replace('/');
     }
-  };
+  }, [origin, destination, routes, router]);
 
   // Voz: destino + ubicación actual -> mostrar opciones sin pasar por el formulario.
   useEffect(() => {
