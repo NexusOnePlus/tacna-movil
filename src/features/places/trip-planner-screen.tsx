@@ -137,6 +137,7 @@ export function TripPlannerScreen() {
   };
 
   const samePlace = Boolean(origin && destination && origin.id === destination.id);
+  const routesWithStops = routes.filter((route) => route.stops.length > 0).length;
 
   return (
     <View style={styles.screen}>
@@ -200,7 +201,7 @@ export function TripPlannerScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Buscar buses"
+            accessibilityLabel="Buscar rutas"
             disabled={!origin || !destination || samePlace}
             onPress={search}
             style={({ pressed }) => [
@@ -208,7 +209,7 @@ export function TripPlannerScreen() {
               (!origin || !destination || samePlace) && styles.primaryDisabled,
               pressed && styles.primaryPressed,
             ]}>
-            <Text style={styles.primaryText}>Buscar buses</Text>
+            <Text style={styles.primaryText}>Buscar rutas</Text>
           </Pressable>
         </View>
 
@@ -284,9 +285,9 @@ export function TripPlannerScreen() {
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>Sin viaje directo</Text>
                 <Text style={styles.emptyText}>
-                  {routes.length <= 1
-                    ? 'La app solo tiene el catálogo local. Con el panel conectado se evalúan todas las rutas y sus transbordos.'
-                    : 'No encontramos una ruta ni un transbordo cerca de ambos puntos. Prueba con otro lugar.'}
+                  {routesWithStops === 0
+                    ? 'Las rutas no tienen paradas cargadas. Ejecuta schema/003_mobile_views.sql en Supabase y recarga la app completa.'
+                    : `Hay ${routesWithStops} rutas con paradas, pero ninguna llega del origen al destino en su sentido de circulación. Prueba otro origen o destino.`}
                 </Text>
               </View>
             )}

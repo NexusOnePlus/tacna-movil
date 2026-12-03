@@ -74,7 +74,7 @@ export function planTrips(
     if (leg) direct.push({ kind: 'direct', leg });
   }
 
-  direct.sort((a, b) => a.leg.walk - b.leg.walk || a.leg.rideMeters - b.leg.rideMeters);
+  direct.sort((a, b) => directCost(a.leg) - directCost(b.leg));
   if (direct.length > 0) return direct.slice(0, limit);
 
   return planTransfers(routes, origins, destinations).slice(0, limit);
@@ -93,8 +93,9 @@ function bestDirectLeg(
       if (rideMeters === null) continue;
 
       const walk = from.walk + to.walk;
-      if (!best || walk < best.walk || (walk === best.walk && rideMeters < best.rideMeters)) {
-        best = { route, board: from.stop, alight: to.stop, walk, rideMeters };
+      const candidate: TripLeg = { route, board: from.stop, alight: to.stop, walk, rideMeters };
+      if (!best || directCost(candidate) < directCost(best)) {
+        best = candidate;
       }
     }
   }
@@ -179,6 +180,10 @@ function bestTransfer(
   }
 
   return best;
+}
+
+function directCost(leg: TripLeg): Meters {
+  return leg.walk + leg.rideMeters * 0.2;
 }
 
 function transferCost(trip: TransferTrip): Meters {
