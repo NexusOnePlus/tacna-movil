@@ -50,6 +50,12 @@
         }
       ],
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Tacna Móvil usa tu ubicación para calcular el viaje desde donde estás."
+        }
+      ],
+      [
         "expo-speech-recognition",
         {
           "microphonePermission": "Tacna Móvil usa el micrófono para dictar el lugar al que quieres ir.",

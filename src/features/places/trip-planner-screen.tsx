@@ -1,3 +1,4 @@
+import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -41,6 +42,8 @@ export function TripPlannerScreen() {
 
   const [places, setPlaces] = useState<readonly Place[]>([]);
   const [placesError, setPlacesError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [origin, setOrigin] = useState<Place | null>(null);
   const [destination, setDestination] = useState<Place | null>(null);
   const [picking, setPicking] = useState<Picking>(null);
@@ -88,6 +91,37 @@ export function TripPlannerScreen() {
     setPicking(field);
     setQuery('');
   };
+
+  async function useMyLocation() {
+    setLocating(true);
+    setLocationError(null);
+
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) {
+        setLocationError('Necesito permiso de ubicación para usar tu posición.');
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      setOrigin({
+        id: 'current-location',
+        name: 'Mi ubicación',
+        category: 'servicio',
+        address: 'Ubicación actual',
+        location: [position.coords.longitude, position.coords.latitude],
+      });
+      setResults(null);
+      setSearched(false);
+    } catch {
+      setLocationError('No se pudo obtener la ubicación. Revisa el GPS.');
+    } finally {
+      setLocating(false);
+    }
+  }
 
   const swap = () => {
     setOrigin(destination);
@@ -145,6 +179,17 @@ export function TripPlannerScreen() {
           />
         </View>
 
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Usar mi ubicación como origen"
+          onPress={useMyLocation}
+          disabled={locating}
+          style={({ pressed }) => [styles.locate, pressed && styles.rowPressed]}>
+          <Text style={styles.locateText}>
+            {locating ? 'Buscando tu ubicación…' : 'Usar mi ubicación como origen'}
+          </Text>
+        </Pressable>
+
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
@@ -170,6 +215,12 @@ export function TripPlannerScreen() {
         {placesError && (
           <View style={styles.notice}>
             <Text style={styles.noticeText}>No se pudieron cargar los lugares: {placesError}</Text>
+          </View>
+        )}
+
+        {locationError && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>{locationError}</Text>
           </View>
         )}
 
@@ -413,6 +464,20 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: 'rgba(0, 0, 0, 0.12)',
+  },
+  locate: {
+    height: 46,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0, 0, 0, 0.14)',
+  },
+  locateText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: ACCENT,
   },
   actions: {
     flexDirection: 'row',
