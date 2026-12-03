@@ -15,6 +15,9 @@ import { PlacesScreen } from '@/features/places/places-screen';
 import { BusCardPanel } from '@/features/routes/bus-card-panel';
 import { RoutesPanel } from '@/features/routes/routes-panel';
 import { useSettings } from '@/features/settings/settings-provider';
+import { TripOverlay } from '@/features/trips/trip-overlay';
+import { TripPanel } from '@/features/trips/trip-panel';
+import { closeTrip, useActiveTrip } from '@/features/trips/trip-store';
 import { VoiceSheet } from '@/features/voice/voice-sheet';
 import { SettingsScreen } from '@/features/settings/settings-screen';
 import { StopsPanel } from '@/features/stops/stops-panel';
@@ -59,6 +62,7 @@ export function MapScreen() {
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [storedSelection, setStoredSelection] = useState<string | null | undefined>(undefined);
+  const trip = useActiveTrip();
 
   const { routes } = useRoutes();
   const { route, geometry } = useRoute(routeId);
@@ -103,8 +107,25 @@ export function MapScreen() {
   const followedBus = popupBus ?? buses[0];
 
   const { cameraRef, onRegionIsChanging, startFollowing, focusOn } = useFollowCamera(
-    followedBus?.location
+    trip ? undefined : followedBus?.location
   );
+
+  useEffect(() => {
+    if (!trip) return;
+    const selected = trip.trips[trip.selected];
+    if (!selected) return;
+
+    const points = [trip.origin.location, trip.destination.location];
+    const legs = selected.kind === 'direct' ? [selected.leg] : [selected.first, selected.second];
+    for (const leg of legs) points.push(leg.board.location, leg.alight.location);
+
+    const lngs = points.map((point) => point[0]);
+    const lats = points.map((point) => point[1]);
+    cameraRef.current?.fitBounds(
+      [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)],
+      { padding: { top: 110, bottom: 360, left: 48, right: 48 }, duration: 700 }
+    );
+  }, [trip, cameraRef]);
 
   useEffect(() => {
     if (activeTab === Tab.Map) {
@@ -187,6 +208,8 @@ export function MapScreen() {
           {route && settings.showRoute && <BusRouteLine route={route} />}
           {route && settings.showStops && <RouteStopsLayer route={route} />}
 
+          {trip && <TripOverlay trip={trip} />}
+
           {buses.map((bus) => (
             <BusMarker
               key={bus.busId}
@@ -229,8 +252,12 @@ export function MapScreen() {
       <View
         style={[styles.overlay, { paddingBottom: insets.bottom + 16 + keyboardInset }]}
         pointerEvents="box-none">
-        {activeTab === Tab.Map && (
+        {activeTab === Tab.Map && !trip && (
           <TripBar blurTarget={blurTarget} onPress={() => router.push('/planificar')} />
+        )}
+
+        {activeTab === Tab.Map && trip && (
+          <TripPanel trip={trip} onClose={closeTrip} blurTarget={blurTarget} />
         )}
         {activeTab === Tab.Routes && !routePicked && (
           <SearchBar

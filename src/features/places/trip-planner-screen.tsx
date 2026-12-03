@@ -14,6 +14,7 @@ import {
 } from '@/domain/place';
 import { planTrips, type Trip, type TripLeg } from '@/domain/trip-planner';
 import { useRoutes } from '@/features/transit/use-routes';
+import { openTrip } from '@/features/trips/trip-store';
 import { readableInk } from '@/lib/color';
 import { distanceBetween } from '@/lib/geo';
 import { useServices } from '@/services/services-provider';
@@ -133,8 +134,16 @@ export function TripPlannerScreen() {
 
   const search = () => {
     if (!origin || !destination) return;
-    setResults(planTrips(routes, origin.location, destination.location));
+
+    const trips = planTrips(routes, origin.location, destination.location);
+    setResults(trips);
     setSearched(true);
+
+    if (trips.length > 0) {
+      openTrip(origin, destination, trips);
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+    }
   };
 
   const samePlace = Boolean(origin && destination && origin.id === destination.id);
