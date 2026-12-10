@@ -1,0 +1,49 @@
+name: Android release
+
+# Requisitos, una vez:
+# - Secret EXPO_TOKEN (expo.dev > Access tokens).
+# - Variables EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_ANON_KEY
+#   en el proyecto de EAS, para que el APK hable con Supabase.
+# - Credenciales de Android en EAS (el primer build las genera o las pide).
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build preview APK
+        run: eas build --platform android --profile preview --non-interactive --wait --json > build.json
+
+      - name: Download APK
+        run: |
+          STATUS=$(node -e "const b=require('./build.json'); console.log(b[0].status)")
+          if [ "$STATUS" != "FINISHED" ]; then
+            echo "EAS build terminó en $STATUS"
+            exit 1
+          fi
+          URL=$(node -e "const b=require('./build.json'); console.log(b[0].artifacts.buildUrl)")
+          curl -L "$URL" -o tacna-movil.apk
+          ls -lh tacna-movil.apk
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', github.run_number) }}
+          name: Tacna Móvil ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', github.run_number) }}
+          generate_release_notes: true
+          files: tacna-movil.apk
