@@ -18,7 +18,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.glook.tacnamovil",
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "versionCode": 1
     },
     "web": {
       "output": "server",
@@ -60,9 +61,12 @@
         {
           "microphonePermission": "Tacna Móvil usa el micrófono para dictar el lugar al que quieres ir.",
           "speechRecognitionPermission": "Tacna Móvil transcribe lo que dices para buscar el lugar.",
-          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
