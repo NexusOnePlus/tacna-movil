@@ -1,10 +1,11 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Children, Fragment, useState, type ReactNode } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NAV_BAR_HEIGHT } from '@/components/icons/nav-icons';
+import { checkForUpdate, type UpdateInfo } from '@/features/updates/check-update';
 import { useServices } from '@/services/services-provider';
 
 import { useSettings } from './settings-provider';
@@ -16,6 +17,25 @@ export function SettingsScreen() {
   const router = useRouter();
   const { settings, update } = useSettings();
   const { dataSource } = useServices();
+
+  const currentVersion = Constants.expoConfig?.version ?? '-';
+  const [checking, setChecking] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  async function checkUpdate() {
+    setChecking(true);
+    setAvailableUpdate(null);
+    setUpdateError(null);
+
+    try {
+      setAvailableUpdate(await checkForUpdate(currentVersion));
+    } catch {
+      setUpdateError('No se pudo comprobar. Revisa tu conexión.');
+    } finally {
+      setChecking(false);
+    }
+  }
 
   return (
     <View style={styles.screen}>
@@ -40,6 +60,25 @@ export function SettingsScreen() {
             detail="Card del bus, recorrido y flota en vivo"
             onPress={() => router.push('/conductor')}
           />
+        </Section>
+
+        <Section title="Actualización">
+          <InfoRow label="Versión instalada" value={currentVersion} />
+          <ActionRow
+            label={checking ? 'Comprobando…' : 'Buscar actualización'}
+            action="Comprobar"
+            onPress={() => void checkUpdate()}
+            disabled={checking}
+          />
+          {availableUpdate?.available && (
+            <ActionRow
+              label={`Versión ${availableUpdate.latest} disponible`}
+              action="Descargar"
+              onPress={() => availableUpdate.url && void Linking.openURL(availableUpdate.url)}
+            />
+          )}
+          {availableUpdate && !availableUpdate.available && <InfoRow label="Estado" value="Estás al día" />}
+          {updateError && <InfoRow label="Error" value={updateError} />}
         </Section>
 
         <Section title="Acerca de">
@@ -117,6 +156,29 @@ function LinkRow({
   );
 }
 
+function ActionRow({
+  label,
+  action,
+  onPress,
+  disabled = false,
+}: {
+  label: string;
+  action: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+      <Text style={styles.linkLabel}>{label}</Text>
+      <Text style={[styles.linkAction, disabled && styles.actionDisabled]}>{action}</Text>
+    </Pressable>
+  );
+}
+
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
@@ -181,6 +243,9 @@ const styles = StyleSheet.create({
   linkDetail: {
     fontSize: 12,
     color: 'rgba(0, 0, 0, 0.45)',
+  },
+  actionDisabled: {
+    opacity: 0.4,
   },
   linkAction: {
     fontSize: 14,
