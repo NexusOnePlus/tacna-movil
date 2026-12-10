@@ -56,7 +56,7 @@ jobs:
 
       - name: Read app version
         id: version
-        run: echo "value=$(node -p \"require('./app.json').expo.version\")" >> "$GITHUB_OUTPUT"
+        run: echo "value=$(node -p 'require("./app.json").expo.version')" >> "$GITHUB_OUTPUT"
 
       - name: Build APK locally
         env:
