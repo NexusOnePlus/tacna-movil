@@ -1,3 +1,4 @@
+import { LINE_COLORS } from '../static/line-colors';
 import { buildRouteGeometry, projectOnRoute, type RouteGeometry } from '@/domain/route-geometry';
 import type { BusRoute, RouteStop } from '@/domain/transit';
 import type { LngLat } from '@/lib/geo';
@@ -37,9 +38,7 @@ type PointGeometry = { type: 'Point'; coordinates: number[] };
 /** PostgREST corta en 1000 filas por respuesta; hay ~6.400 paradas. */
 const STOPS_PAGE_SIZE = 1000;
 
-export function createSupabaseRouteRepository(
-  localRoutes: readonly BusRoute[]
-): RouteRepository {
+export function createSupabaseRouteRepository(localRoutes: readonly BusRoute[]): RouteRepository {
   let pending: Promise<readonly BusRoute[]> | null = null;
 
   /**
@@ -77,9 +76,7 @@ async function fetchMerged(localRoutes: readonly BusRoute[]): Promise<readonly B
     return localRoutes;
   }
 
-  const localByCode = new Map(
-    localRoutes.map((route) => [normalizeCode(route.shortName), route])
-  );
+  const localByCode = new Map(localRoutes.map((route) => [normalizeCode(route.shortName), route]));
   const stopsByRoute = new Map<string, StopRow[]>();
   for (const stop of stops) {
     const list = stopsByRoute.get(stop.route_id);
@@ -233,7 +230,10 @@ function buildRoute(
     externalId: row.id,
     shortName: row.short_code.trim() || local?.shortName || row.id,
     longName: row.name.trim() || local?.longName || row.short_code,
-    color: normalizeColor(row.color) ?? local?.color,
+    color:
+      normalizeColor(row.color) ??
+      LINE_COLORS[normalizeCode(row.short_code).toUpperCase()] ??
+      local?.color,
     shape,
     stops,
   };
