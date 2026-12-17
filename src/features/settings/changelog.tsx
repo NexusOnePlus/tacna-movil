@@ -6,7 +6,7 @@ import { useDark } from './settings-provider';
 
 const releases = [
   {
-    version: '1.1.0',
+    version: '1.1.1',
     title: 'Explora Tacna sin conexión',
     groups: {
       New: [
@@ -27,6 +27,7 @@ const releases = [
         'El micrófono se alinea con la barra inferior, incluso en pantallas estrechas.',
         'La voz prioriza nombres completos y evita sugerir lugares que solo coinciden en una palabra común.',
         'Lugares, voz y planificación usan el mismo catálogo actualizado.',
+        'El mapa sin conexión ya no rellena los ríos como áreas: ahora se dibujan como líneas.',
       ],
     },
   },
