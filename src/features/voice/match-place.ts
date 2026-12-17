@@ -43,25 +43,46 @@ export function matchPlaces(
   const needle = normalizeText(transcript);
   if (needle.length < 2) return [];
 
-  const tokens = needle
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 2 && !STOPWORDS.has(token));
-
+  const tokens = [
+    ...new Set(
+      needle.split(/[^a-z0-9]+/).filter((token) => token.length > 2 && !STOPWORDS.has(token))
+    ),
+  ];
+  if (!tokens.length) return [];
+  const target = tokens.join(' ');
   const scored = places
     .map((place) => {
-      const name = normalizeText(place.name);
-      const haystack = normalizeText(`${place.name} ${place.address}`);
-      let score = 0;
-
-      if (needle.includes(name) || name.includes(needle)) score += 3;
-      for (const token of tokens) {
-        if (name.includes(token)) score += 2;
-        else if (haystack.includes(token)) score += 1;
-      }
+      const words = normalizeText(place.name)
+        .split(/[^a-z0-9]+/)
+        .filter((word) => word && !STOPWORDS.has(word));
+      const title = words.join(' ');
+      const hits = tokens.filter((token) => words.includes(token)).length;
+      if (hits < Math.ceil(tokens.length * 0.75)) return { place, score: 0 };
+      const score =
+        hits * 10 +
+        (title === target
+          ? 100
+          : title.startsWith(target + ' ')
+            ? 40
+            : title.includes(target)
+              ? 20
+              : 0) +
+        hits / words.length -
+        (place.minZoom ?? 17) * 0.01;
       return { place, score };
     })
-    .filter((item) => item.score >= 2)
+    .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score);
-
-  return scored.slice(0, limit).map((item) => item.place);
+  const seen = new Set<string>();
+  return scored.filter(({ place }) => {
+    const key = normalizeText(place.name)
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/ (de )?tacna$/, '')
+      .trim();
+    // Repeticiones de OSM y Overture. Se conservan sucursales con distinta dirección.
+    const id = key + '|' + normalizeText(place.address);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  }).slice(0, limit).map(({ place }) => place);
 }
