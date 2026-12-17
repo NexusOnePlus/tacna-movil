@@ -5,6 +5,7 @@ export function mapStyle(dark: boolean, dir?: string): StyleSpecification {
   if (!dir) return onlineStyle(dark);
   const label = dark ? '#D4D6DC' : '#555459';
   const halo = dark ? '#191B20' : '#FCFBF8';
+  const water = dark ? '#122E48' : '#AAD3DF';
   const source = 'tacna';
   return {
     version: 8,
@@ -40,11 +41,37 @@ export function mapStyle(dark: boolean, dir?: string): StyleSpecification {
         },
       },
       {
+        // La capa water mezcla polígonos (lagos) con líneas (ríos, canales): el
+        // fill debe filtrar por geometría o MapLibre rellena los ríos como áreas.
         id: 'water',
         source,
         type: 'fill',
         'source-layer': 'water',
-        paint: { 'fill-color': dark ? '#122E48' : '#AAD3DF' },
+        filter: ['==', ['geometry-type'], 'Polygon'],
+        paint: { 'fill-color': water },
+      },
+      {
+        id: 'water-river',
+        source,
+        type: 'line',
+        'source-layer': 'water',
+        minzoom: 9,
+        filter: ['in', ['get', 'kind'], ['literal', ['river']]],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': water,
+          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, 0, 9.5, 1, 18, 12],
+        },
+      },
+      {
+        id: 'water-stream',
+        source,
+        type: 'line',
+        'source-layer': 'water',
+        minzoom: 14,
+        filter: ['in', ['get', 'kind'], ['literal', ['stream']]],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': water, 'line-width': 0.8 },
       },
       {
         id: 'blocks',
