@@ -1,3 +1,5 @@
+import { useDark } from '@/features/settings/settings-provider';
+import { Recent, remember } from '@/features/places/recent';
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -6,12 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArrowLeftIcon } from '@/components/icons/arrow-left-icon';
 import { SearchIcon } from '@/components/icons/search-icon';
-import {
-  matchesPlace,
-  PLACE_CATEGORY_LABEL,
-  type Place,
-  type PlaceCategory,
-} from '@/domain/place';
+import { matchesPlace, PLACE_CATEGORY_LABEL, type Place, type PlaceCategory } from '@/domain/place';
 import { planTrips, type Trip, type TripLeg } from '@/domain/trip-planner';
 import { useRoutes } from '@/features/transit/use-routes';
 import { openTrip } from '@/features/trips/trip-store';
@@ -36,6 +33,8 @@ type Picking = 'origin' | 'destination' | null;
 
 /** Buscador completo: origen, destino y qué buses tomar. */
 export function TripPlannerScreen() {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { places: repository } = useServices();
@@ -51,6 +50,7 @@ export function TripPlannerScreen() {
   const [origin, setOrigin] = useState<Place | null>(null);
   const [destination, setDestination] = useState<Place | null>(null);
   const [picking, setPicking] = useState<Picking>(null);
+  const [limit, setLimit] = useState(40);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<readonly Trip[] | null>(null);
   const [searched, setSearched] = useState(false);
@@ -83,6 +83,7 @@ export function TripPlannerScreen() {
   );
 
   const selectPlace = (place: Place) => {
+    remember(place);
     if (picking === 'origin') setOrigin(place);
     if (picking === 'destination') setDestination(place);
     setPicking(null);
@@ -92,6 +93,7 @@ export function TripPlannerScreen() {
   };
 
   const openingPicker = (field: Exclude<Picking, null>) => {
+    setLimit(40);
     setPicking(field);
     setQuery('');
   };
@@ -176,14 +178,16 @@ export function TripPlannerScreen() {
           styles.content,
           { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 },
         ]}
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Volver"
             hitSlop={8}
             onPress={() => router.back()}
-            style={styles.back}>
+            style={styles.back}
+          >
             <ArrowLeftIcon />
           </Pressable>
           <View style={styles.headerText}>
@@ -215,7 +219,8 @@ export function TripPlannerScreen() {
           accessibilityLabel="Usar mi ubicación como origen"
           onPress={() => locate()}
           disabled={locating}
-          style={({ pressed }) => [styles.locate, pressed && styles.rowPressed]}>
+          style={({ pressed }) => [styles.locate, pressed && styles.rowPressed]}
+        >
           <Text style={styles.locateText}>
             {locating ? 'Buscando tu ubicación…' : 'Usar mi ubicación como origen'}
           </Text>
@@ -226,7 +231,8 @@ export function TripPlannerScreen() {
             accessibilityRole="button"
             accessibilityLabel="Invertir origen y destino"
             onPress={swap}
-            style={styles.secondary}>
+            style={styles.secondary}
+          >
             <Text style={styles.secondaryText}>Invertir</Text>
           </Pressable>
           <Pressable
@@ -238,7 +244,8 @@ export function TripPlannerScreen() {
               styles.primary,
               (!origin || !destination || samePlace) && styles.primaryDisabled,
               pressed && styles.primaryPressed,
-            ]}>
+            ]}
+          >
             <Text style={styles.primaryText}>Buscar rutas</Text>
           </Pressable>
         </View>
@@ -262,10 +269,13 @@ export function TripPlannerScreen() {
               <TextInput
                 style={styles.searchInput}
                 value={query}
-                onChangeText={setQuery}
+                onChangeText={(text) => {
+                  setLimit(40);
+                  setQuery(text);
+                }}
                 placeholder={picking === 'origin' ? 'Buscar origen' : 'Buscar destino'}
-                placeholderTextColor="rgba(0, 0, 0, 0.4)"
-                selectionColor="rgba(0, 0, 0, 0.5)"
+                placeholderTextColor={dark ? 'rgba(255,255,255,0.65)' : 'rgba(0, 0, 0, 0.4)'}
+                selectionColor={dark ? 'rgba(255,255,255,0.65)' : 'rgba(0, 0, 0, 0.5)'}
                 autoCorrect={false}
                 autoFocus
                 returnKeyType="search"
@@ -273,16 +283,22 @@ export function TripPlannerScreen() {
             </View>
 
             <View style={styles.card}>
+              {!query.trim() && <Recent places={places} select={selectPlace} />}
               {pickerPlaces.length === 0 ? (
-                <Text style={styles.empty}>Ningún lugar coincide.</Text>
+                <Text style={styles.empty}>
+                  {places.length
+                    ? 'Ningún lugar coincide.'
+                    : 'Catálogo pendiente de descarga en Ajustes.'}
+                </Text>
               ) : (
-                pickerPlaces.map((place) => (
+                pickerPlaces.slice(0, limit).map((place) => (
                   <Pressable
                     key={place.id}
                     accessibilityRole="button"
                     accessibilityLabel={place.name}
                     onPress={() => selectPlace(place)}
-                    style={({ pressed }) => [styles.placeRow, pressed && styles.rowPressed]}>
+                    style={({ pressed }) => [styles.placeRow, pressed && styles.rowPressed]}
+                  >
                     <View
                       style={[styles.dot, { backgroundColor: CATEGORY_COLOR[place.category] }]}
                     />
@@ -291,11 +307,17 @@ export function TripPlannerScreen() {
                         {place.name}
                       </Text>
                       <Text style={styles.placeMeta} numberOfLines={1}>
-                        {place.address} · {PLACE_CATEGORY_LABEL[place.category]}
+                        {place.address ? place.address + ' ·' : ''}{' '}
+                        {PLACE_CATEGORY_LABEL[place.category]}
                       </Text>
                     </View>
                   </Pressable>
                 ))
+              )}
+              {pickerPlaces.length > limit && (
+                <Pressable style={{ padding: 18 }} onPress={() => setLimit(limit + 40)}>
+                  <Text style={styles.placeName}>Mostrar más</Text>
+                </Pressable>
               )}
             </View>
           </View>
@@ -353,12 +375,15 @@ function Field({
   accent: string;
   onPress: () => void;
 }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.field, pressed && styles.rowPressed]}>
+      style={({ pressed }) => [styles.field, pressed && styles.rowPressed]}
+    >
       <View style={[styles.dot, { backgroundColor: accent }]} />
       <View style={styles.fieldText}>
         <Text style={styles.fieldLabel}>{label}</Text>
@@ -379,6 +404,8 @@ function TripCard({
   origin: Place;
   destination: Place;
 }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   if (trip.kind === 'direct') {
     const walkToBoard = distanceBetween(origin.location, trip.leg.board.location);
     const walkFromAlight = distanceBetween(trip.leg.alight.location, destination.location);
@@ -394,8 +421,8 @@ function TripCard({
           {trip.leg.alight.name} · camina {formatMeters(walkFromAlight)}
         </Text>
         <Text style={styles.tripMeta}>
-          {formatWalk(walkToBoard + walkFromAlight)} a pie ·{' '}
-          {formatMeters(trip.leg.rideMeters)} a bordo
+          {formatWalk(walkToBoard + walkFromAlight)} a pie · {formatMeters(trip.leg.rideMeters)} a
+          bordo
         </Text>
       </View>
     );
@@ -429,12 +456,12 @@ function TripCard({
 }
 
 function RouteBadge({ leg }: { leg: TripLeg }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const color = leg.route.color ?? ACCENT;
   return (
     <View style={[styles.badge, { backgroundColor: color }]}>
-      <Text style={[styles.badgeText, { color: readableInk(color) }]}>
-        {leg.route.shortName}
-      </Text>
+      <Text style={[styles.badgeText, { color: readableInk(color) }]}>{leg.route.shortName}</Text>
     </View>
   );
 }
@@ -447,262 +474,265 @@ function formatWalk(meters: number): string {
   return `${Math.max(1, Math.round(meters / 80))} min`;
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#F3F0EA',
-  },
-  content: {
-    paddingHorizontal: 20,
-    gap: 16,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 4,
-  },
-  back: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-  headerText: {
-    flex: 1,
-  },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: 'rgba(0, 0, 0, 0.45)',
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: '700',
-    color: '#010101',
-  },
-  card: {
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-  },
-  field: {
-    minHeight: 62,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  fieldText: {
-    flex: 1,
-    gap: 2,
-  },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: 'rgba(0, 0, 0, 0.4)',
-  },
-  fieldValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#010101',
-  },
-  fieldPlaceholder: {
-    fontWeight: '400',
-    color: 'rgba(0, 0, 0, 0.45)',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(0, 0, 0, 0.12)',
-  },
-  locate: {
-    height: 46,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(0, 0, 0, 0.14)',
-  },
-  locateText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: ACCENT,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  secondary: {
-    height: 46,
-    paddingHorizontal: 18,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-  secondaryText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#010101',
-  },
-  primary: {
-    flex: 1,
-    height: 46,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#010101',
-  },
-  primaryDisabled: {
-    opacity: 0.35,
-  },
-  primaryPressed: {
-    opacity: 0.8,
-  },
-  primaryText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  notice: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 16,
-    backgroundColor: 'rgba(214, 128, 30, 0.12)',
-  },
-  noticeText: {
-    fontSize: 13,
-    color: '#8A4B00',
-  },
-  picker: {
-    gap: 12,
-  },
-  search: {
-    height: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    color: '#010101',
-    paddingVertical: 0,
-    includeFontPadding: false,
-  },
-  placeRow: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  rowPressed: {
-    opacity: 0.55,
-  },
-  placeText: {
-    flex: 1,
-    gap: 2,
-  },
-  placeName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#010101',
-  },
-  placeMeta: {
-    fontSize: 12,
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  results: {
-    gap: 10,
-  },
-  hint: {
-    paddingHorizontal: 6,
-    fontSize: 14,
-    lineHeight: 20,
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  emptyCard: {
-    padding: 16,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    gap: 6,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#010101',
-  },
-  emptyText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  empty: {
-    paddingVertical: 18,
-    fontSize: 14,
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  tripHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 14,
-    paddingBottom: 8,
-  },
-  badge: {
-    minWidth: 40,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  badgeText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  plus: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: 'rgba(0, 0, 0, 0.4)',
-  },
-  tripKind: {
-    flex: 1,
-    textAlign: 'right',
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: 'rgba(0, 0, 0, 0.45)',
-  },
-  tripStops: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#010101',
-    paddingBottom: 4,
-  },
-  tripMeta: {
-    fontSize: 12,
-    color: 'rgba(0, 0, 0, 0.5)',
-    paddingBottom: 14,
-  },
-  footnote: {
-    paddingHorizontal: 6,
-    fontSize: 11,
-    lineHeight: 16,
-    color: 'rgba(0, 0, 0, 0.4)',
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: dark ? '#000000' : '#F3F0EA',
+    },
+    content: {
+      paddingHorizontal: 20,
+      gap: 16,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginBottom: 4,
+    },
+    back: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+    },
+    headerText: {
+      flex: 1,
+    },
+    eyebrow: {
+      fontSize: 12,
+      fontWeight: '600',
+      letterSpacing: 0.6,
+      textTransform: 'uppercase',
+      color: dark ? 'rgba(255, 255, 255, 0.65)' : 'rgba(0, 0, 0, 0.45)',
+    },
+    title: {
+      fontSize: 30,
+      fontWeight: '700',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    card: {
+      borderRadius: 22,
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+      paddingHorizontal: 16,
+    },
+    field: {
+      minHeight: 62,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    fieldText: {
+      flex: 1,
+      gap: 2,
+    },
+    fieldLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      letterSpacing: 0.4,
+      textTransform: 'uppercase',
+      color: dark ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.4)',
+    },
+    fieldValue: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    fieldPlaceholder: {
+      fontWeight: '400',
+      color: dark ? 'rgba(255, 255, 255, 0.65)' : 'rgba(0, 0, 0, 0.45)',
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.17)' : 'rgba(0, 0, 0, 0.12)',
+    },
+    locate: {
+      height: 46,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.14)',
+    },
+    locateText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: dark ? '#64ACFF' : ACCENT,
+    },
+    actions: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    secondary: {
+      height: 46,
+      paddingHorizontal: 18,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+    },
+    secondaryText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    primary: {
+      flex: 1,
+      height: 46,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? '#1265D6' : '#010101',
+    },
+    primaryDisabled: {
+      opacity: 0.35,
+    },
+    primaryPressed: {
+      opacity: 0.8,
+    },
+    primaryText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    notice: {
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 16,
+      backgroundColor: 'rgba(214, 128, 30, 0.12)',
+    },
+    noticeText: {
+      fontSize: 13,
+      color: dark ? '#FFC46B' : '#8A4B00',
+    },
+    picker: {
+      gap: 12,
+    },
+    search: {
+      height: 50,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 16,
+      color: dark ? '#F5F5F7' : '#010101',
+      paddingVertical: 0,
+      includeFontPadding: false,
+    },
+    placeRow: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    rowPressed: {
+      opacity: 0.55,
+    },
+    placeText: {
+      flex: 1,
+      gap: 2,
+    },
+    placeName: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    placeMeta: {
+      fontSize: 12,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    dot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    results: {
+      gap: 10,
+    },
+    hint: {
+      paddingHorizontal: 6,
+      fontSize: 14,
+      lineHeight: 20,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    emptyCard: {
+      padding: 16,
+      borderRadius: 22,
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+      gap: 6,
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    emptyText: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    empty: {
+      paddingVertical: 18,
+      fontSize: 14,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    tripHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingTop: 14,
+      paddingBottom: 8,
+    },
+    badge: {
+      minWidth: 40,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: 10,
+      alignItems: 'center',
+    },
+    badgeText: {
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    plus: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: dark ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.4)',
+    },
+    tripKind: {
+      flex: 1,
+      textAlign: 'right',
+      fontSize: 12,
+      fontWeight: '600',
+      letterSpacing: 0.4,
+      textTransform: 'uppercase',
+      color: dark ? 'rgba(255, 255, 255, 0.65)' : 'rgba(0, 0, 0, 0.45)',
+    },
+    tripStops: {
+      fontSize: 14,
+      lineHeight: 20,
+      color: dark ? '#F5F5F7' : '#010101',
+      paddingBottom: 4,
+    },
+    tripMeta: {
+      fontSize: 12,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+      paddingBottom: 14,
+    },
+    footnote: {
+      paddingHorizontal: 6,
+      fontSize: 11,
+      lineHeight: 16,
+      color: dark ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.4)',
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);

@@ -1,9 +1,18 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Camera, Map } from '@maplibre/maplibre-react-native';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { BackHandler, Dimensions, Keyboard, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, useEffect, useRef, useState, type ComponentRef } from 'react';
+import {
+  BackHandler,
+  Dimensions,
+  Keyboard,
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FloatingNavBar } from '@/components/floating-nav-bar';
@@ -15,7 +24,7 @@ import type { BusRoute } from '@/domain/transit';
 import { PlacesScreen } from '@/features/places/places-screen';
 import { BusCardPanel } from '@/features/routes/bus-card-panel';
 import { RoutesPanel } from '@/features/routes/routes-panel';
-import { useSettings } from '@/features/settings/settings-provider';
+import { useSettings, useDark } from '@/features/settings/settings-provider';
 import { useCurrentLocation } from './use-current-location';
 import { UserMarker } from './components/user-marker';
 import { TripOverlay } from '@/features/trips/trip-overlay';
@@ -35,7 +44,13 @@ import { BusMarker } from './components/bus-marker';
 import { BusPopup } from './components/bus-popup';
 import { BusRouteLine } from './components/bus-route-line';
 import { FOLLOW_ZOOM, TACNA } from './constants';
-import { MAP_STYLE } from './map-style';
+
+import { NAV_BAR_HEIGHT } from '@/components/icons/nav-icons';
+
+import type { Place } from '@/domain/place';
+import { useMapPack } from './map-pack';
+import { Points, PlaceFilter } from './points';
+import { mapStyle } from './local-style';
 import { Tab } from './tabs';
 import { useFollowCamera } from './use-follow-camera';
 
@@ -46,11 +61,17 @@ type OpenPopup = {
 };
 
 export function MapScreen() {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const windowHeight = useRef(Dimensions.get('window').height);
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
+  const { dir } = useMapPack();
+
+  const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
+  const base = useMemo(() => mapStyle(dark, dir), [dark, dir]);
 
   const [activeTab, setActiveTab] = useState<number>(Tab.Map);
   const [routeId, setRouteId] = useState<string | null>(null);
@@ -60,6 +81,21 @@ export function MapScreen() {
   const autoSelected = useRef(false);
   const [popup, setPopup] = useState<OpenPopup | null>(null);
   const [query, setQuery] = useState('');
+  const [recentRoutes, setRecentRoutes] = useState<string[]>([]);
+  useEffect(() => {
+    void AsyncStorage.getItem('tacna.route.history')
+      .then((raw) => {
+        if (raw) {
+          const ids = JSON.parse(raw);
+          if (Array.isArray(ids)) setRecentRoutes(ids);
+        }
+      })
+      .catch(() => {});
+  }, []);
+  const saveRoutes = (ids: string[]) => {
+    setRecentRoutes(ids);
+    void AsyncStorage.setItem('tacna.route.history', JSON.stringify(ids)).catch(() => {});
+  };
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -170,6 +206,7 @@ export function MapScreen() {
   };
 
   const selectRoute = (id: string) => {
+    saveRoutes([id, ...recentRoutes.filter((old) => id !== old)].slice(0, 5));
     Keyboard.dismiss();
     setQuery('');
     if (trip) closeTrip();
@@ -199,20 +236,25 @@ export function MapScreen() {
       <BlurTargetView ref={blurTarget} style={styles.screen}>
         <Map
           style={styles.screen}
-          mapStyle={MAP_STYLE}
+          mapStyle={base}
           androidView="texture"
           logo={false}
           attributionPosition={{ top: 8, left: 8 }}
           preferredFramesPerSecond={60}
-          onPress={() => setPopup(null)}
-          onRegionIsChanging={onRegionIsChanging}>
+          onPress={() => {
+            setPopup(null);
+            setSelectedPlace(null);
+          }}
+          onRegionIsChanging={onRegionIsChanging}
+        >
           <Camera
             ref={cameraRef}
             initialViewState={{ center: TACNA, zoom: FOLLOW_ZOOM }}
-            minZoom={12}
+            minZoom={7}
             maxZoom={18}
           />
 
+          {!trip && <Points selected={selectedPlace} />}
           {route && settings.showRoute && !trip && <BusRouteLine route={route} />}
           {trip && <TripOverlay trip={trip} />}
 
@@ -251,7 +293,9 @@ export function MapScreen() {
           <PlacesScreen
             onSelect={(place) => {
               Keyboard.dismiss();
-              focusOn(place.location);
+              update({ showPlaces: true });
+              setSelectedPlace(place);
+              focusOn(place.location, Math.min(18, Math.max(15.5, (place.minZoom ?? 15) + 1)));
               setActiveTab(Tab.Map);
             }}
           />
@@ -260,7 +304,8 @@ export function MapScreen() {
 
       <View
         style={[styles.overlay, { paddingBottom: insets.bottom + 16 + keyboardInset }]}
-        pointerEvents="box-none">
+        pointerEvents="box-none"
+      >
         {activeTab === Tab.Map && !trip && (
           <TripBar blurTarget={blurTarget} onPress={() => router.push('/planificar')} />
         )}
@@ -280,6 +325,8 @@ export function MapScreen() {
         {activeTab === Tab.Routes && !routePicked && (
           <RoutesPanel
             routes={visibleRoutes}
+            recent={query.trim() ? [] : recentRoutes}
+            clearRecent={() => saveRoutes([])}
             activeRouteId={routeId}
             onSelect={selectRoute}
             onClose={closePanel}
@@ -328,104 +375,110 @@ export function MapScreen() {
                 Keyboard.dismiss();
                 setVoiceOpen(true);
               }}
-              style={styles.voice}>
+              style={styles.voice}
+            >
               <BlurView
                 intensity={70}
-                tint="light"
+                tint={dark ? 'dark' : 'light'}
                 blurMethod="dimezisBlurViewSdk31Plus"
                 blurTarget={blurTarget}
                 style={StyleSheet.absoluteFill}
                 pointerEvents="none"
               />
               <View style={styles.voiceTint} pointerEvents="none" />
-              <MicIcon size={22} color="#010101" />
+              <MicIcon size={28} color={dark ? '#FFFFFF' : '#010101'} />
             </Pressable>
           </View>
         )}
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={userLocation ? 'Centrar en mi ubicación' : 'Abrir ajustes de ubicación'}
-        onPress={() => {
-          if (userLocation) focusOn(userLocation);
-          else void Linking.openSettings();
-        }}
-        style={[styles.location, { top: insets.top + 12 }]}>
-        <LocateIcon size={20} color={userLocation ? '#1B63D6' : 'rgba(0, 0, 0, 0.4)'} />
-      </Pressable>
+      {activeTab === Tab.Map && !trip && <PlaceFilter top={insets.top + 66} />}
+      {activeTab === Tab.Map && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            userLocation ? 'Centrar en mi ubicación' : 'Abrir ajustes de ubicación'
+          }
+          onPress={() => {
+            if (userLocation) focusOn(userLocation);
+            else void Linking.openSettings();
+          }}
+          style={[styles.location, { top: insets.top + 12 }]}
+        >
+          <LocateIcon size={20} color={userLocation ? '#298AFF' : dark ? '#BEBEC5' : '#777777'} />
+        </Pressable>
+      )}
 
-      <VoiceSheet
-        visible={voiceOpen}
-        onClose={() => setVoiceOpen(false)}
-        blurTarget={blurTarget}
-      />
+      <VoiceSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} blurTarget={blurTarget} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  gradient: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 212,
-  },
-  bottomRow: {
-    alignSelf: 'stretch',
-    marginHorizontal: -14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  voice: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.55)',
-    shadowColor: '#000000',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
-  },
-  voiceTint: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(255, 255, 255, 0.32)',
-  },
-  location: {
-    position: 'absolute',
-    right: 18,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-    shadowColor: '#000000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 5,
-  },
-  overlay: {
-    position: 'absolute',
-    left: 22,
-    right: 22,
-    bottom: 0,
-    alignItems: 'center',
-    gap: 26,
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+    },
+    gradient: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 212,
+    },
+    bottomRow: {
+      alignSelf: 'stretch',
+      marginHorizontal: -14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    voice: {
+      width: NAV_BAR_HEIGHT,
+      height: NAV_BAR_HEIGHT,
+      borderRadius: NAV_BAR_HEIGHT / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      borderWidth: 0,
+      borderColor: dark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.55)',
+      shadowColor: '#000000',
+      shadowOpacity: 0.18,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 5,
+    },
+    voiceTint: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.68)',
+    },
+    location: {
+      position: 'absolute',
+      right: 18,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.92)',
+      shadowColor: '#000000',
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 5,
+    },
+    overlay: {
+      position: 'absolute',
+      left: 22,
+      right: 22,
+      bottom: 0,
+      alignItems: 'center',
+      gap: 26,
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);
 
 /** Coincidencia simple por código o nombre, sin acentos ni mayúsculas. */
 function matchesQuery(route: BusRoute, query: string): boolean {

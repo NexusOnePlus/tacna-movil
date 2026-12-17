@@ -1,3 +1,4 @@
+import { useDark } from '@/features/settings/settings-provider';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -30,6 +31,8 @@ const ARRIVING_METERS = 40;
  * cuando exista, este es el punto donde se resuelve `buses.driver_id`.
  */
 export function DriverScreen() {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fleet: repository, dataSource } = useServices();
@@ -81,8 +84,9 @@ export function DriverScreen() {
   const busRoute = useMemo(() => {
     if (!selected?.routeId) return null;
     return (
-      routes.find((route) => route.externalId === selected.routeId || route.id === selected.routeId) ??
-      null
+      routes.find(
+        (route) => route.externalId === selected.routeId || route.id === selected.routeId
+      ) ?? null
     );
   }, [routes, selected]);
 
@@ -110,14 +114,16 @@ export function DriverScreen() {
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 },
-        ]}>
+        ]}
+      >
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Volver"
             hitSlop={8}
             onPress={() => router.back()}
-            style={styles.back}>
+            style={styles.back}
+          >
             <ArrowLeftIcon />
           </Pressable>
           <View style={styles.headerText}>
@@ -150,19 +156,19 @@ export function DriverScreen() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chips}>
+                contentContainerStyle={styles.chips}
+              >
                 {buses.map((bus) => (
                   <Pressable
                     key={bus.id}
                     accessibilityRole="button"
                     accessibilityState={{ selected: bus.id === selected?.id }}
                     onPress={() => setSelectedId(bus.id)}
-                    style={[styles.chip, bus.id === selected?.id && styles.chipActive]}>
+                    style={[styles.chip, bus.id === selected?.id && styles.chipActive]}
+                  >
                     <Text
-                      style={[
-                        styles.chipText,
-                        bus.id === selected?.id && styles.chipTextActive,
-                      ]}>
+                      style={[styles.chipText, bus.id === selected?.id && styles.chipTextActive]}
+                    >
                       {bus.plate}
                     </Text>
                   </Pressable>
@@ -171,18 +177,13 @@ export function DriverScreen() {
             )}
 
             {selected && (
-              <BusCard
-                bus={selected}
-                route={route}
-                position={assigned}
-                now={now}
-                demo={isDemo}
-              />
+              <BusCard bus={selected} route={route} position={assigned} now={now} demo={isDemo} />
             )}
 
             <Section
               title="Paraderos"
-              detail={route ? `${stops.length} en el recorrido` : 'Sin ruta asignada'}>
+              detail={route ? `${stops.length} en el recorrido` : 'Sin ruta asignada'}
+            >
               <View style={styles.card}>
                 {stops.length === 0 ? (
                   <Text style={styles.cardEmpty}>
@@ -211,7 +212,8 @@ export function DriverScreen() {
 
             <Section
               title="Flota en vivo"
-              detail={`${liveFleet.length} ${liveFleet.length === 1 ? 'bus' : 'buses'} · ${DIRECTION_LABEL[direction].toLowerCase()}`}>
+              detail={`${liveFleet.length} ${liveFleet.length === 1 ? 'bus' : 'buses'} · ${DIRECTION_LABEL[direction].toLowerCase()}`}
+            >
               <View style={styles.card}>
                 {liveFleet.length === 0 ? (
                   <Text style={styles.cardEmpty}>
@@ -220,12 +222,7 @@ export function DriverScreen() {
                   </Text>
                 ) : (
                   liveFleet.map((bus) => (
-                    <FleetRow
-                      key={bus.busId}
-                      bus={bus}
-                      mine={bus === assigned}
-                      now={now}
-                    />
+                    <FleetRow key={bus.busId} bus={bus} mine={bus === assigned} now={now} />
                   ))
                 )}
               </View>
@@ -235,7 +232,9 @@ export function DriverScreen() {
               {dataSource === 'live'
                 ? 'Posiciones por Supabase Realtime; la flota sale de public_buses.'
                 : 'Datos simulados: sin credenciales la app usa el bus de demostración.'}
-              {isDemo ? ' El bus se elige en este dispositivo hasta que exista login de conductor.' : ''}
+              {isDemo
+                ? ' El bus se elige en este dispositivo hasta que exista login de conductor.'
+                : ''}
             </Text>
           </>
         )}
@@ -252,7 +251,9 @@ function resolveAssignedPosition(
   if (!bus) return undefined;
 
   const plate = normalizePlate(bus.plate);
-  const byPlate = live.find((position) => position.plate && normalizePlate(position.plate) === plate);
+  const byPlate = live.find(
+    (position) => position.plate && normalizePlate(position.plate) === plate
+  );
   if (byPlate) return byPlate;
 
   const byId = live.find((position) => position.busId === bus.id);
@@ -275,6 +276,8 @@ type BusCardProps = {
 };
 
 function BusCard({ bus, route, position, now, demo }: BusCardProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const color = route?.color ?? ACCENT;
   const nextStop = position?.nextStop;
 
@@ -336,26 +339,20 @@ function BusCard({ bus, route, position, now, demo }: BusCardProps) {
   );
 }
 
-function Tag({
-  label,
-  tone = 'default',
-}: {
-  label: string;
-  tone?: 'default' | 'live' | 'warn';
-}) {
+function Tag({ label, tone = 'default' }: { label: string; tone?: 'default' | 'live' | 'warn' }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   return (
     <View
-      style={[
-        styles.tag,
-        tone === 'live' && styles.tagLive,
-        tone === 'warn' && styles.tagWarn,
-      ]}>
+      style={[styles.tag, tone === 'live' && styles.tagLive, tone === 'warn' && styles.tagWarn]}
+    >
       <Text
         style={[
           styles.tagText,
           tone === 'live' && styles.tagTextLive,
           tone === 'warn' && styles.tagTextWarn,
-        ]}>
+        ]}
+      >
         {label}
       </Text>
     </View>
@@ -363,6 +360,8 @@ function Tag({
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   return (
     <View style={styles.metric}>
       <Text style={styles.metricLabel}>{label}</Text>
@@ -382,6 +381,8 @@ function Section({
   detail: string;
   children: ReactNode;
 }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
@@ -402,6 +403,8 @@ type StopRowProps = {
 };
 
 function StopRow({ stop, first, last, color, distance }: StopRowProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   return (
     <View style={styles.row}>
       <View style={styles.timeline}>
@@ -430,6 +433,8 @@ type FleetRowProps = {
 };
 
 function FleetRow({ bus, mine, now }: FleetRowProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   return (
     <View style={styles.row}>
       <View style={[styles.fleetDot, mine && styles.fleetDotMine]} />
@@ -460,288 +465,291 @@ function formatAge(ms: number): string {
   return `${minutes} min`;
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#F3F0EA',
-  },
-  content: {
-    paddingHorizontal: 20,
-    gap: 18,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 4,
-  },
-  back: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-  headerText: {
-    flex: 1,
-  },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: 'rgba(0, 0, 0, 0.45)',
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#010101',
-  },
-  notice: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 16,
-    backgroundColor: 'rgba(214, 128, 30, 0.12)',
-  },
-  noticeText: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#8A4B00',
-  },
-  loading: {
-    paddingVertical: 40,
-    alignItems: 'center',
-    gap: 10,
-  },
-  loadingText: {
-    fontSize: 14,
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  empty: {
-    paddingVertical: 40,
-    alignItems: 'center',
-    gap: 6,
-  },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#010101',
-  },
-  emptyText: {
-    fontSize: 14,
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  chips: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-  },
-  chipActive: {
-    backgroundColor: '#010101',
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#010101',
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-  },
-  card: {
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingTop: 14,
-    paddingBottom: 8,
-  },
-  badge: {
-    minWidth: 44,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  badgeText: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  cardHeading: {
-    flex: 1,
-    gap: 2,
-  },
-  plate: {
-    fontSize: 24,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    color: '#010101',
-  },
-  routeName: {
-    fontSize: 14,
-    color: 'rgba(0, 0, 0, 0.55)',
-  },
-  tags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    paddingBottom: 12,
-  },
-  tag: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0, 0, 0, 0.06)',
-  },
-  tagText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: 'rgba(0, 0, 0, 0.6)',
-  },
-  tagLive: {
-    backgroundColor: 'rgba(34, 160, 107, 0.14)',
-  },
-  tagTextLive: {
-    color: '#1B7A51',
-  },
-  tagWarn: {
-    backgroundColor: 'rgba(214, 128, 30, 0.14)',
-  },
-  tagTextWarn: {
-    color: '#8A4B00',
-  },
-  metrics: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingBottom: 12,
-  },
-  metric: {
-    flex: 1,
-    gap: 2,
-  },
-  metricLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    color: 'rgba(0, 0, 0, 0.4)',
-  },
-  metricValue: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#010101',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(0, 0, 0, 0.12)',
-    marginBottom: 12,
-  },
-  section: {
-    gap: 8,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    color: 'rgba(0, 0, 0, 0.45)',
-  },
-  sectionDetail: {
-    fontSize: 12,
-    color: 'rgba(0, 0, 0, 0.4)',
-  },
-  cardEmpty: {
-    paddingVertical: 18,
-    fontSize: 14,
-    lineHeight: 20,
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  row: {
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  timeline: {
-    width: 20,
-    height: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  line: {
-    position: 'absolute',
-    width: 3,
-    borderRadius: 2,
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
-  },
-  lineTop: {
-    top: 0,
-    height: 25,
-  },
-  lineBottom: {
-    bottom: 0,
-    height: 25,
-  },
-  dot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 3,
-    backgroundColor: '#FFFFFF',
-  },
-  rowName: {
-    flex: 1,
-    fontSize: 15,
-    color: '#010101',
-  },
-  rowMeta: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(0, 0, 0, 0.45)',
-  },
-  fleetDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: 'rgba(0, 0, 0, 0.2)',
-  },
-  fleetDotMine: {
-    backgroundColor: '#22A06B',
-  },
-  fleetText: {
-    flex: 1,
-    gap: 2,
-  },
-  fleetPlate: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#010101',
-  },
-  fleetMeta: {
-    fontSize: 12,
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  footnote: {
-    paddingHorizontal: 6,
-    fontSize: 11,
-    lineHeight: 16,
-    color: 'rgba(0, 0, 0, 0.4)',
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: dark ? '#000000' : '#F3F0EA',
+    },
+    content: {
+      paddingHorizontal: 20,
+      gap: 18,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginBottom: 4,
+    },
+    back: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+    },
+    headerText: {
+      flex: 1,
+    },
+    eyebrow: {
+      fontSize: 12,
+      fontWeight: '600',
+      letterSpacing: 0.6,
+      textTransform: 'uppercase',
+      color: dark ? 'rgba(255, 255, 255, 0.65)' : 'rgba(0, 0, 0, 0.45)',
+    },
+    title: {
+      fontSize: 32,
+      fontWeight: '700',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    notice: {
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 16,
+      backgroundColor: 'rgba(214, 128, 30, 0.12)',
+    },
+    noticeText: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: dark ? '#FFC46B' : '#8A4B00',
+    },
+    loading: {
+      paddingVertical: 40,
+      alignItems: 'center',
+      gap: 10,
+    },
+    loadingText: {
+      fontSize: 14,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    empty: {
+      paddingVertical: 40,
+      alignItems: 'center',
+      gap: 6,
+    },
+    emptyTitle: {
+      fontSize: 17,
+      fontWeight: '600',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    emptyText: {
+      fontSize: 14,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    chips: {
+      gap: 8,
+      paddingVertical: 2,
+    },
+    chip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 14,
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+    },
+    chipActive: {
+      backgroundColor: dark ? '#1265D6' : '#010101',
+    },
+    chipText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    chipTextActive: {
+      color: '#FFFFFF',
+    },
+    card: {
+      borderRadius: 22,
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+      paddingHorizontal: 16,
+      paddingVertical: 4,
+    },
+    cardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingTop: 14,
+      paddingBottom: 8,
+    },
+    badge: {
+      minWidth: 44,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 12,
+      alignItems: 'center',
+    },
+    badgeText: {
+      fontSize: 15,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+    },
+    cardHeading: {
+      flex: 1,
+      gap: 2,
+    },
+    plate: {
+      fontSize: 24,
+      fontWeight: '700',
+      letterSpacing: 0.4,
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    routeName: {
+      fontSize: 14,
+      color: dark ? 'rgba(255, 255, 255, 0.8)' : 'rgba(0, 0, 0, 0.55)',
+    },
+    tags: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      paddingBottom: 12,
+    },
+    tag: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 10,
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(0, 0, 0, 0.06)',
+    },
+    tagText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: dark ? 'rgba(255, 255, 255, 0.87)' : 'rgba(0, 0, 0, 0.6)',
+    },
+    tagLive: {
+      backgroundColor: 'rgba(34, 160, 107, 0.14)',
+    },
+    tagTextLive: {
+      color: '#1B7A51',
+    },
+    tagWarn: {
+      backgroundColor: 'rgba(214, 128, 30, 0.14)',
+    },
+    tagTextWarn: {
+      color: dark ? '#FFC46B' : '#8A4B00',
+    },
+    metrics: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingBottom: 12,
+    },
+    metric: {
+      flex: 1,
+      gap: 2,
+    },
+    metricLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      letterSpacing: 0.4,
+      textTransform: 'uppercase',
+      color: dark ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.4)',
+    },
+    metricValue: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.17)' : 'rgba(0, 0, 0, 0.12)',
+      marginBottom: 12,
+    },
+    section: {
+      gap: 8,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      paddingHorizontal: 10,
+    },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      letterSpacing: 0.5,
+      textTransform: 'uppercase',
+      color: dark ? 'rgba(255, 255, 255, 0.65)' : 'rgba(0, 0, 0, 0.45)',
+    },
+    sectionDetail: {
+      fontSize: 12,
+      color: dark ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.4)',
+    },
+    cardEmpty: {
+      paddingVertical: 18,
+      fontSize: 14,
+      lineHeight: 20,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    row: {
+      minHeight: 50,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    timeline: {
+      width: 20,
+      height: 50,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    line: {
+      position: 'absolute',
+      width: 3,
+      borderRadius: 2,
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.14)',
+    },
+    lineTop: {
+      top: 0,
+      height: 25,
+    },
+    lineBottom: {
+      bottom: 0,
+      height: 25,
+    },
+    dot: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      borderWidth: 3,
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+    },
+    rowName: {
+      flex: 1,
+      fontSize: 15,
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    rowMeta: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: dark ? 'rgba(255, 255, 255, 0.65)' : 'rgba(0, 0, 0, 0.45)',
+    },
+    fleetDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.29)' : 'rgba(0, 0, 0, 0.2)',
+    },
+    fleetDotMine: {
+      backgroundColor: '#22A06B',
+    },
+    fleetText: {
+      flex: 1,
+      gap: 2,
+    },
+    fleetPlate: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    fleetMeta: {
+      fontSize: 12,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    footnote: {
+      paddingHorizontal: 6,
+      fontSize: 11,
+      lineHeight: 16,
+      color: dark ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.4)',
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);

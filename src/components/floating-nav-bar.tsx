@@ -1,6 +1,7 @@
+import { useDark } from '@/features/settings/settings-provider';
 import { BlurView } from 'expo-blur';
 import { useEffect, type ComponentRef, type RefObject } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { NAV_BAR_HEIGHT, NAV_BAR_WIDTH, NavIcons } from '@/components/icons/nav-icons';
@@ -27,6 +28,10 @@ type FloatingNavBarProps = {
 };
 
 export function FloatingNavBar({ activeIndex, onSelect, blurTarget }: FloatingNavBarProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
+  const width = Math.min(NAV_BAR_WIDTH, useWindowDimensions().width - 92);
+  const scale = width / NAV_BAR_WIDTH;
   const offset = useSharedValue(activeIndex);
 
   useEffect(() => {
@@ -34,26 +39,30 @@ export function FloatingNavBar({ activeIndex, onSelect, blurTarget }: FloatingNa
   }, [activeIndex, offset]);
 
   const pillStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: offset.value * (ITEM_WIDTH + ITEM_GAP) }],
+    transform: [{ translateX: offset.value * (ITEM_WIDTH + ITEM_GAP) * scale }],
   }));
 
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, { width }]}>
       <BlurView
         intensity={70}
-        tint="light"
+        tint={dark ? 'dark' : 'light'}
         blurMethod="dimezisBlurViewSdk31Plus"
         blurTarget={blurTarget}
         style={StyleSheet.absoluteFill}
       />
 
-      <Animated.View style={[styles.pill, pillStyle]} />
+      <Animated.View
+        style={[styles.pill, { left: EDGE_PADDING * scale, width: ITEM_WIDTH * scale }, pillStyle]}
+      />
 
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <NavIcons width={NAV_BAR_WIDTH} />
+      <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }]} pointerEvents="none">
+        <NavIcons width={width} />
       </View>
 
-      <View style={styles.items}>
+      <View
+        style={[styles.items, { paddingHorizontal: EDGE_PADDING * scale, gap: ITEM_GAP * scale }]}
+      >
         {ITEMS.map((item, index) => (
           <Pressable
             key={item.key}
@@ -62,7 +71,7 @@ export function FloatingNavBar({ activeIndex, onSelect, blurTarget }: FloatingNa
             accessibilityState={{ selected: index === activeIndex }}
             android_ripple={{ color: 'rgba(0, 0, 0, 0.06)' }}
             onPress={() => onSelect(index)}
-            style={styles.item}
+            style={[styles.item, { width: ITEM_WIDTH * scale }]}
           />
         ))}
       </View>
@@ -70,36 +79,39 @@ export function FloatingNavBar({ activeIndex, onSelect, blurTarget }: FloatingNa
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    width: NAV_BAR_WIDTH,
-    height: NAV_BAR_HEIGHT,
-    borderRadius: BAR_RADIUS,
-    // Recorta el radio del BlurView en Android.
-    overflow: 'hidden',
-  },
-  pill: {
-    position: 'absolute',
-    top: TOP_PADDING,
-    left: EDGE_PADDING,
-    width: ITEM_WIDTH,
-    height: ITEM_HEIGHT,
-    borderRadius: 20,
-    backgroundColor: '#F9F9F9',
-  },
-  items: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    paddingHorizontal: EDGE_PADDING,
-    paddingTop: TOP_PADDING,
-    gap: ITEM_GAP,
-  },
-  item: {
-    width: ITEM_WIDTH,
-    height: ITEM_HEIGHT,
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    bar: {
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.68)',
+      height: NAV_BAR_HEIGHT,
+      borderRadius: BAR_RADIUS,
+      // Recorta el radio del BlurView en Android.
+      overflow: 'hidden',
+    },
+    pill: {
+      position: 'absolute',
+      top: TOP_PADDING,
+      left: EDGE_PADDING,
+      width: ITEM_WIDTH,
+      height: ITEM_HEIGHT,
+      borderRadius: 20,
+      backgroundColor: dark ? '#46464B' : '#F9F9F9',
+    },
+    items: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      flexDirection: 'row',
+      paddingHorizontal: EDGE_PADDING,
+      paddingTop: TOP_PADDING,
+      gap: ITEM_GAP,
+    },
+    item: {
+      width: ITEM_WIDTH,
+      height: ITEM_HEIGHT,
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);

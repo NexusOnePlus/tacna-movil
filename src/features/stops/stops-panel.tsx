@@ -1,3 +1,4 @@
+import { useDark } from '@/features/settings/settings-provider';
 import type { ComponentRef, RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -27,6 +28,8 @@ export function StopsPanel({
   onClose,
   blurTarget,
 }: StopsPanelProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const { height } = useWindowDimensions();
   const stops = route?.stops ?? [];
   const color = route?.color ?? ACCENT;
@@ -90,12 +93,15 @@ type StopRowProps = {
 };
 
 function StopRow({ stop, first, last, color, distance, onPress }: StopRowProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={stop.name}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
       <View style={styles.timeline}>
         {!first && <View style={[styles.line, styles.lineTop]} />}
         {!last && <View style={[styles.line, styles.lineBottom]} />}
@@ -120,115 +126,118 @@ function formatEta(meters: number | null) {
 
 const ROW_HEIGHT = 52;
 
-const styles = StyleSheet.create({
-  routeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 4,
-  },
-  badge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: ACCENT,
-  },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    color: '#FFFFFF',
-  },
-  routeName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: 'rgba(0, 0, 0, 0.6)',
-  },
-  list: {
-    flexGrow: 0,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-  },
-  row: {
-    height: ROW_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-  },
-  rowPressed: {
-    backgroundColor: 'rgba(0, 0, 0, 0.04)',
-  },
-  timeline: {
-    width: 20,
-    height: ROW_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  line: {
-    position: 'absolute',
-    width: 3,
-    borderRadius: 2,
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
-  },
-  lineTop: {
-    top: 0,
-    height: ROW_HEIGHT / 2,
-  },
-  lineBottom: {
-    bottom: 0,
-    height: ROW_HEIGHT / 2,
-  },
-  dot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 3,
-    borderColor: ACCENT,
-    backgroundColor: '#FFFFFF',
-  },
-  stopName: {
-    flex: 1,
-    fontSize: 16,
-    color: '#010101',
-  },
-  eta: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  summary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-  },
-  summaryText: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#010101',
-  },
-  live: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    backgroundColor: '#22A06B',
-  },
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#FFFFFF',
-  },
-  liveText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    routeChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 4,
+    },
+    badge: {
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 10,
+      backgroundColor: ACCENT,
+    },
+    badgeText: {
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+      color: '#FFFFFF',
+    },
+    routeName: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: dark ? 'rgba(255, 255, 255, 0.87)' : 'rgba(0, 0, 0, 0.6)',
+    },
+    list: {
+      flexGrow: 0,
+      borderRadius: 24,
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.85)',
+    },
+    row: {
+      height: ROW_HEIGHT,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 14,
+    },
+    rowPressed: {
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
+    },
+    timeline: {
+      width: 20,
+      height: ROW_HEIGHT,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    line: {
+      position: 'absolute',
+      width: 3,
+      borderRadius: 2,
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.14)',
+    },
+    lineTop: {
+      top: 0,
+      height: ROW_HEIGHT / 2,
+    },
+    lineBottom: {
+      bottom: 0,
+      height: ROW_HEIGHT / 2,
+    },
+    dot: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      borderWidth: 3,
+      borderColor: ACCENT,
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+    },
+    stopName: {
+      flex: 1,
+      fontSize: 16,
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    eta: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    summary: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      borderRadius: 24,
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.85)',
+    },
+    summaryText: {
+      fontSize: 20,
+      fontWeight: '700',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    live: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 16,
+      backgroundColor: '#22A06B',
+    },
+    liveDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
+    },
+    liveText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);

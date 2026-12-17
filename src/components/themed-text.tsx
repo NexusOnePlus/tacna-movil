@@ -1,3 +1,4 @@
+import { useDark } from '@/features/settings/settings-provider';
 import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
@@ -9,49 +10,54 @@ export type ThemedTextProps = TextProps & {
 };
 
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const theme = useTheme();
 
   return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
 }
 
-const styles = StyleSheet.create({
-  small: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 500,
-  },
-  smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 700,
-  },
-  default: {
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: 500,
-  },
-  title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
-  },
-  subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
-    fontWeight: 600,
-  },
-  link: {
-    lineHeight: 30,
-    fontSize: 14,
-  },
-  linkPrimary: {
-    lineHeight: 30,
-    fontSize: 14,
-    color: '#3c87f7',
-  },
-  code: {
-    fontFamily: Fonts.mono,
-    fontWeight: Platform.select({ android: 700 }) ?? 500,
-    fontSize: 12,
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    small: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: 500,
+    },
+    smallBold: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: 700,
+    },
+    default: {
+      fontSize: 16,
+      lineHeight: 24,
+      fontWeight: 500,
+    },
+    title: {
+      fontSize: 48,
+      fontWeight: 600,
+      lineHeight: 52,
+    },
+    subtitle: {
+      fontSize: 32,
+      lineHeight: 44,
+      fontWeight: 600,
+    },
+    link: {
+      lineHeight: 30,
+      fontSize: 14,
+    },
+    linkPrimary: {
+      lineHeight: 30,
+      fontSize: 14,
+      color: '#3c87f7',
+    },
+    code: {
+      fontFamily: Fonts.mono,
+      fontWeight: Platform.select({ android: 700 }) ?? 500,
+      fontSize: 12,
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);

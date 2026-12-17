@@ -39,14 +39,11 @@ export function useFollowCamera(target: LngLat | undefined) {
   }, [lng, lat, following]);
 
   // Los movimientos hechos por la app llegan con `userInteraction: false`.
-  const onRegionIsChanging = useCallback(
-    (event: { nativeEvent: { userInteraction: boolean } }) => {
-      if (event.nativeEvent.userInteraction) {
-        setFollowing(false);
-      }
-    },
-    []
-  );
+  const onRegionIsChanging = useCallback((event: { nativeEvent: { userInteraction: boolean } }) => {
+    if (event.nativeEvent.userInteraction) {
+      setFollowing(false);
+    }
+  }, []);
 
   const retakeFollow = useCallback(() => {
     setFollowing(true);
@@ -57,9 +54,9 @@ export function useFollowCamera(target: LngLat | undefined) {
 
   const startFollowing = useCallback(() => setFollowing(true), []);
 
-  const focusOn = useCallback((location: LngLat) => {
+  const focusOn = useCallback((location: LngLat, zoom = FOLLOW_ZOOM) => {
     setFollowing(false);
-    cameraRef.current?.easeTo({ center: location, zoom: FOLLOW_ZOOM, duration: 600 });
+    cameraRef.current?.easeTo({ center: location, zoom, duration: 600 });
   }, []);
 
   return { cameraRef, following, onRegionIsChanging, retakeFollow, startFollowing, focusOn };

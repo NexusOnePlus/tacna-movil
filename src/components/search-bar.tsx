@@ -1,3 +1,4 @@
+import { useDark } from '@/features/settings/settings-provider';
 import { BlurView } from 'expo-blur';
 import type { ComponentRef, RefObject } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -17,11 +18,13 @@ export function SearchBar({
   onChangeText,
   placeholder = 'UNJBG',
 }: SearchBarProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   return (
     <View style={styles.container}>
       <BlurView
         intensity={70}
-        tint="light"
+        tint={dark ? 'dark' : 'light'}
         blurMethod="dimezisBlurViewSdk31Plus"
         blurTarget={blurTarget}
         style={StyleSheet.absoluteFill}
@@ -34,8 +37,8 @@ export function SearchBar({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="rgba(0, 0, 0, 0.5)"
-        selectionColor="rgba(0, 0, 0, 0.5)"
+        placeholderTextColor={dark ? 'rgba(255,255,255,0.65)' : 'rgba(0, 0, 0, 0.5)'}
+        selectionColor={dark ? 'rgba(255,255,255,0.65)' : 'rgba(0, 0, 0, 0.5)'}
         returnKeyType="search"
         autoCorrect={false}
       />
@@ -43,23 +46,26 @@ export function SearchBar({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    height: 52,
-    alignSelf: 'stretch',
-    borderRadius: 20,
-    overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 9,
-    paddingRight: 16,
-    gap: 7,
-  },
-  input: {
-    flex: 1,
-    fontSize: 20,
-    color: 'rgba(0, 0, 0, 0.5)',
-    paddingVertical: 0,
-    includeFontPadding: false,
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    container: {
+      height: 52,
+      alignSelf: 'stretch',
+      borderRadius: 20,
+      overflow: 'hidden',
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingLeft: 9,
+      paddingRight: 16,
+      gap: 7,
+    },
+    input: {
+      flex: 1,
+      fontSize: 20,
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+      paddingVertical: 0,
+      includeFontPadding: false,
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);

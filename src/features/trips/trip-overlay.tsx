@@ -1,11 +1,9 @@
+import { useDark } from '@/features/settings/settings-provider';
 import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import {
-  buildRouteGeometry,
-  pointAtDistance,
-} from '@/domain/route-geometry';
+import { buildRouteGeometry, pointAtDistance } from '@/domain/route-geometry';
 import type { TripLeg } from '@/domain/trip-planner';
 import { distanceBetween, type LngLat } from '@/lib/geo';
 
@@ -15,6 +13,8 @@ const WALK = '#1B63D6';
 
 /** Recorrido del viaje elegido sobre el mapa. */
 export function TripOverlay({ trip }: { trip: ActiveTrip }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const selected = trip.trips[trip.selected];
 
   const legs = useMemo(() => {
@@ -59,7 +59,8 @@ export function TripOverlay({ trip }: { trip: ActiveTrip }) {
               properties: {},
               geometry: { type: 'LineString' as const, coordinates: [line.from, line.to] },
             })),
-          }}>
+          }}
+        >
           <Layer
             id="trip-walk-line"
             type="line"
@@ -82,7 +83,8 @@ export function TripOverlay({ trip }: { trip: ActiveTrip }) {
             type: 'Feature',
             properties: {},
             geometry: { type: 'LineString', coordinates },
-          }}>
+          }}
+        >
           <Layer
             id={`trip-leg-${index}-halo`}
             type="line"
@@ -133,18 +135,21 @@ function legCoordinates(leg: TripLeg): LngLat[] {
   return points;
 }
 
-const styles = StyleSheet.create({
-  dot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-  },
-  origin: {
-    backgroundColor: '#22A06B',
-  },
-  destination: {
-    backgroundColor: '#D64545',
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    dot: {
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      borderWidth: 3,
+      borderColor: '#FFFFFF',
+    },
+    origin: {
+      backgroundColor: '#22A06B',
+    },
+    destination: {
+      backgroundColor: dark ? '#FF7373' : '#D64545',
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);

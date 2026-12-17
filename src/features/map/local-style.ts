@@ -1,0 +1,118 @@
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import { onlineStyle } from './map-style';
+
+export function mapStyle(dark: boolean, dir?: string): StyleSpecification {
+  if (!dir) return onlineStyle(dark);
+  const label = dark ? '#D4D6DC' : '#555459';
+  const halo = dark ? '#191B20' : '#FCFBF8';
+  const source = 'tacna';
+  return {
+    version: 8,
+    glyphs: dir + '{fontstack}/{range}.pbf',
+    sources: {
+      tacna: {
+        type: 'vector',
+        url: 'pmtiles://' + dir + 'tacna.pmtiles',
+        attribution: '© OpenStreetMap contributors · Protomaps',
+      },
+    },
+    layers: [
+      {
+        id: 'base',
+        type: 'background',
+        paint: { 'background-color': dark ? '#191B20' : '#F3F0EA' },
+      },
+      {
+        id: 'areas',
+        source,
+        type: 'fill',
+        'source-layer': 'landuse',
+        paint: {
+          'fill-color': [
+            'match',
+            ['get', 'kind'],
+            ['park', 'garden', 'forest', 'grass', 'nature_reserve'],
+            dark ? '#203D33' : '#CDE6C5',
+            ['hospital', 'school', 'university'],
+            dark ? '#353140' : '#E7DFEB',
+            dark ? '#22252B' : '#EBE7DF',
+          ],
+        },
+      },
+      {
+        id: 'water',
+        source,
+        type: 'fill',
+        'source-layer': 'water',
+        paint: { 'fill-color': dark ? '#122E48' : '#AAD3DF' },
+      },
+      {
+        id: 'blocks',
+        source,
+        type: 'fill',
+        'source-layer': 'buildings',
+        minzoom: 14,
+        paint: {
+          'fill-color': dark ? '#31343D' : '#E1DCD4',
+          'fill-outline-color': dark ? '#3D414C' : '#D3CDC4',
+        },
+      },
+      {
+        id: 'streets',
+        source,
+        type: 'line',
+        'source-layer': 'roads',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': [
+            'match',
+            ['get', 'kind'],
+            ['highway', 'major_road'],
+            dark ? '#A28148' : '#F6D37D',
+            dark ? '#515560' : '#FFFFFF',
+          ],
+          'line-width': [
+            'interpolate',
+            ['exponential', 1.45],
+            ['zoom'],
+            8,
+            0.4,
+            13,
+            ['match', ['get', 'kind'], ['major_road', 'highway'], 3, 1],
+            18,
+            ['match', ['get', 'kind'], ['major_road', 'highway'], 17, 7],
+          ],
+        },
+      },
+      {
+        id: 'street-names',
+        source,
+        type: 'symbol',
+        'source-layer': 'roads',
+        minzoom: 14,
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 11,
+          'symbol-spacing': 350,
+        },
+        paint: { 'text-color': label, 'text-halo-color': halo, 'text-halo-width': 1.4 },
+      },
+      {
+        id: 'towns',
+        source,
+        type: 'symbol',
+        'source-layer': 'places',
+        maxzoom: 15,
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 14,
+          'text-padding': 12,
+        },
+        paint: { 'text-color': label, 'text-halo-color': halo, 'text-halo-width': 1.5 },
+      },
+    ],
+  };
+}

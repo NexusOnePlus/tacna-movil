@@ -1,8 +1,9 @@
+import type { Place } from '@/domain/place';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 import { createSimulatedBusSource } from './simulated/bus-position-source';
 import { createStaticFleetRepository } from './static/fleet-repository';
-import { createStaticPlaceRepository } from './static/place-repository';
+
 import { R1_CENTRO } from './static/r1-centro';
 import { createStaticRouteRepository } from './static/route-repository';
 import { createRealtimeBusSource } from './supabase/bus-position-source';
@@ -21,7 +22,7 @@ const LOCAL_ROUTES = [R1_CENTRO] as const;
  *   credenciales (útil sin el panel abierto o sin red).
  * - Sin credenciales la app arranca igual, con el catálogo local y simulación.
  */
-export function createServices(): Services {
+export function createServices(places?: readonly Place[]): Services {
   const useLive = isSupabaseConfigured && process.env.EXPO_PUBLIC_DATA_SOURCE !== 'simulated';
 
   const routes = useLive
@@ -30,10 +31,8 @@ export function createServices(): Services {
 
   return {
     routes,
-    fleet: useLive
-      ? createSupabaseFleetRepository()
-      : createStaticFleetRepository(LOCAL_ROUTES),
-    places: createStaticPlaceRepository(),
+    fleet: useLive ? createSupabaseFleetRepository() : createStaticFleetRepository(LOCAL_ROUTES),
+    places: { listPlaces: async () => places ?? [] },
     busPositions: useLive ? createRealtimeBusSource() : createSimulatedBusSource(),
     dataSource: useLive ? 'live' : 'simulated',
   };

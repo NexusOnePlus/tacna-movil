@@ -1,3 +1,4 @@
+import { useDark } from '@/features/settings/settings-provider';
 import { BlurView } from 'expo-blur';
 import type { ComponentRef, RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -23,16 +24,19 @@ type TripPanelProps = {
 
 /** Panel flotante con las opciones del viaje calculado. */
 export function TripPanel({ trip, onClose, blurTarget }: TripPanelProps) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const selected = trip.trips[trip.selected];
 
   return (
     <Animated.View
       entering={FadeInDown.duration(220)}
       exiting={FadeOutDown.duration(160)}
-      style={styles.panel}>
+      style={styles.panel}
+    >
       <BlurView
         intensity={70}
-        tint="light"
+        tint={dark ? 'dark' : 'light'}
         blurMethod="dimezisBlurViewSdk31Plus"
         blurTarget={blurTarget}
         style={StyleSheet.absoluteFill}
@@ -51,15 +55,17 @@ export function TripPanel({ trip, onClose, blurTarget }: TripPanelProps) {
           accessibilityLabel="Cerrar viaje"
           hitSlop={8}
           onPress={onClose}
-          style={styles.close}>
-          <CloseIcon size={12} color="rgba(0, 0, 0, 0.5)" />
+          style={styles.close}
+        >
+          <CloseIcon size={12} color={dark ? 'rgba(255,255,255,0.65)' : 'rgba(0, 0, 0, 0.5)'} />
         </Pressable>
       </View>
 
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.options}>
+        contentContainerStyle={styles.options}
+      >
         {trip.trips.map((option, index) => (
           <Option
             key={index}
@@ -90,13 +96,16 @@ function Option({
   active: boolean;
   onPress: () => void;
 }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const totals = tripTotals(option, origin, destination);
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityState={{ selected: active }}
-      style={[styles.option, active && styles.optionActive]}>
+      style={[styles.option, active && styles.optionActive]}
+    >
       <View style={styles.badges}>
         {option.kind === 'direct' ? (
           <Badge route={option.leg} />
@@ -117,17 +126,27 @@ function Option({
 }
 
 function Badge({ route }: { route: TripLeg }) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const color = route.route.color ?? '#1B63D6';
   return (
     <View style={[styles.badge, { backgroundColor: color }]}>
-      <Text style={[styles.badgeText, { color: readableInk(color) }]}>
-        {route.route.shortName}
-      </Text>
+      <Text style={[styles.badgeText, { color: readableInk(color) }]}>{route.route.shortName}</Text>
     </View>
   );
 }
 
-function Detail({ option, origin, destination }: { option: Trip; origin: Place; destination: Place }) {
+function Detail({
+  option,
+  origin,
+  destination,
+}: {
+  option: Trip;
+  origin: Place;
+  destination: Place;
+}) {
+  const dark = useDark();
+  const styles = dark ? darkStyles : lightStyles;
   const totals = tripTotals(option, origin, destination);
 
   if (option.kind === 'direct') {
@@ -194,7 +213,9 @@ function tripTotals(trip: Trip, origin: Place, destination: Place) {
 function minutes(walk: number, ride: number, transfers: number): number {
   return Math.max(
     1,
-    Math.round(walk / WALK_SPEED_M_PER_MIN + ride / BUS_SPEED_M_PER_MIN + transfers * TRANSFER_MINUTES)
+    Math.round(
+      walk / WALK_SPEED_M_PER_MIN + ride / BUS_SPEED_M_PER_MIN + transfers * TRANSFER_MINUTES
+    )
   );
 }
 
@@ -206,109 +227,112 @@ function formatKm(meters: number): string {
   return `${(meters / 1000).toFixed(1)} km`;
 }
 
-const styles = StyleSheet.create({
-  panel: {
-    alignSelf: 'stretch',
-    borderRadius: 28,
-    overflow: 'hidden',
-    padding: 14,
-    gap: 10,
-  },
-  tint: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(255, 255, 255, 0.45)',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  headerText: {
-    flex: 1,
-    gap: 1,
-  },
-  eyebrow: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: 'rgba(0, 0, 0, 0.4)',
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#010101',
-  },
-  close: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.07)',
-  },
-  options: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  option: {
-    width: 132,
-    padding: 10,
-    borderRadius: 16,
-    gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.65)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(0, 0, 0, 0.12)',
-  },
-  optionActive: {
-    backgroundColor: '#010101',
-    borderColor: '#010101',
-  },
-  badges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  badge: {
-    minWidth: 30,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  plus: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: 'rgba(0, 0, 0, 0.4)',
-  },
-  optionKind: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: 'rgba(0, 0, 0, 0.5)',
-  },
-  optionTime: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#010101',
-  },
-  textActive: {
-    color: '#FFFFFF',
-  },
-  detail: {
-    gap: 4,
-  },
-  step: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: 'rgba(0, 0, 0, 0.65)',
-  },
-  total: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#010101',
-  },
-});
+const makeStyles = (dark: boolean) =>
+  StyleSheet.create({
+    panel: {
+      alignSelf: 'stretch',
+      borderRadius: 28,
+      overflow: 'hidden',
+      padding: 14,
+      gap: 10,
+    },
+    tint: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.45)',
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    headerText: {
+      flex: 1,
+      gap: 1,
+    },
+    eyebrow: {
+      fontSize: 10,
+      fontWeight: '700',
+      letterSpacing: 0.6,
+      textTransform: 'uppercase',
+      color: dark ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.4)',
+    },
+    title: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    close: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.07)',
+    },
+    options: {
+      gap: 8,
+      paddingVertical: 2,
+    },
+    option: {
+      width: 132,
+      padding: 10,
+      borderRadius: 16,
+      gap: 4,
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.65)',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: dark ? 'rgba(255, 255, 255, 0.17)' : 'rgba(0, 0, 0, 0.12)',
+    },
+    optionActive: {
+      backgroundColor: dark ? '#1265D6' : '#010101',
+      borderColor: dark ? '#F5F5F7' : '#010101',
+    },
+    badges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    badge: {
+      minWidth: 30,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    badgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    plus: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: dark ? 'rgba(255, 255, 255, 0.58)' : 'rgba(0, 0, 0, 0.4)',
+    },
+    optionKind: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: dark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    optionTime: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    textActive: {
+      color: '#FFFFFF',
+    },
+    detail: {
+      gap: 4,
+    },
+    step: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: dark ? 'rgba(255, 255, 255, 0.94)' : 'rgba(0, 0, 0, 0.65)',
+    },
+    total: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+  });
+const lightStyles = makeStyles(false);
+const darkStyles = makeStyles(true);
