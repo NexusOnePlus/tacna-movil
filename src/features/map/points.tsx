@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import Svg, { Path } from 'react-native-svg';
 import { PLACE_CATEGORY_LABEL, type Place, type PlaceCategory } from '@/domain/place';
 import { CATEGORY_COLOR } from '@/features/places/places-screen';
+import { mapLabel } from '@/lib/text';
 import { useDark, useSettings } from '@/features/settings/settings-provider';
 import { useMapPack } from './map-pack';
 
@@ -22,7 +23,7 @@ export const Points = memo(function Points({ selected }: { selected: Place | nul
           type: 'Feature' as const,
           geometry: { type: 'Point' as const, coordinates: [...p.location] },
           properties: {
-            name: p.name,
+            name: mapLabel(p.name) || 'Lugar',
             color: CATEGORY_COLOR[p.category],
             level: Math.max(12, (p.minZoom ?? 12) - (category ? 2 : 0)),
           },
