@@ -16,3 +16,15 @@ export function readableInk(color: string): string {
 export function tint(color: string): string {
   return `${color}1F`;
 }
+
+/** Mezcla un color hex con blanco (0 = igual, 1 = blanco). Útil sobre fondos oscuros. */
+export function lighten(color: string, amount: number): string {
+  const value = color.replace('#', '');
+  const channels = [0, 2, 4].map((start) => {
+    const channel = Number.parseInt(value.slice(start, start + 2), 16);
+    return Math.round(channel + (255 - channel) * amount)
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}

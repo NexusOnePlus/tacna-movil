@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FloatingNavBar } from '@/components/floating-nav-bar';
+import { CompassIcon } from '@/components/icons/compass-icon';
 import { LocateIcon } from '@/components/icons/locate-icon';
 import { MicIcon } from '@/components/icons/mic-icon';
 import { SearchBar } from '@/components/search-bar';
@@ -101,6 +102,10 @@ export function MapScreen() {
   const [showStops, setShowStops] = useState(false);
   const autoSelected = useRef(false);
   const [popup, setPopup] = useState<OpenPopup | null>(null);
+  /** Rumbo del mapa; la brújula propia gira con él. */
+  const [bearing, setBearing] = useState(0);
+  /** Último centro y zoom conocidos, para volver al norte sin mover el resto de la cámara. */
+  const viewRef = useRef({ center: TACNA, zoom: FOLLOW_ZOOM });
   const [query, setQuery] = useState('');
   const [recentRoutes, setRecentRoutes] = useState<string[]>([]);
   useEffect(() => {
@@ -240,6 +245,8 @@ export function MapScreen() {
     void writeRouteSelection(id);
   };
 
+  const compassVisible = Math.min(Math.abs(bearing % 360), 360 - Math.abs(bearing % 360)) > 1.5;
+
   const deselectRoute = () => {
     autoSelected.current = true;
     setRouteId(null);
@@ -260,6 +267,7 @@ export function MapScreen() {
           mapStyle={base}
           androidView="texture"
           logo={false}
+          compass={false}
           attributionPosition={{ top: 8, left: 8 }}
           preferredFramesPerSecond={60}
           onPress={(event) => {
@@ -271,7 +279,21 @@ export function MapScreen() {
             setPopup(null);
             setSelectedPlace(null);
           }}
-          onRegionIsChanging={onRegionIsChanging}
+          onRegionIsChanging={(event) => {
+            viewRef.current = {
+              center: event.nativeEvent.center,
+              zoom: event.nativeEvent.zoom,
+            };
+            setBearing(event.nativeEvent.bearing);
+            onRegionIsChanging(event);
+          }}
+          onRegionDidChange={(event) => {
+            viewRef.current = {
+              center: event.nativeEvent.center,
+              zoom: event.nativeEvent.zoom,
+            };
+            setBearing(event.nativeEvent.bearing);
+          }}
         >
           <Images images={MAP_IMAGES} />
           <Camera
@@ -451,6 +473,25 @@ export function MapScreen() {
       {activeTab === Tab.Map && !trip && !pickingField && (
         <PlaceFilter top={insets.top + 66} />
       )}
+      {activeTab === Tab.Map && !pickingField && compassVisible && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver al norte"
+          onPress={() =>
+            cameraRef.current?.easeTo({
+              center: viewRef.current.center,
+              zoom: viewRef.current.zoom,
+              bearing: 0,
+              duration: 400,
+            })
+          }
+          style={[styles.compass, { top: insets.top + 66 }]}
+        >
+          <View style={{ transform: [{ rotate: `${-bearing}deg` }] }}>
+            <CompassIcon size={22} />
+          </View>
+        </Pressable>
+      )}
       {activeTab === Tab.Map && !pickingField && (
         <Pressable
           accessibilityRole="button"
@@ -516,6 +557,21 @@ const makeStyles = (dark: boolean) =>
     location: {
       position: 'absolute',
       right: 18,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.92)',
+      shadowColor: '#000000',
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 5,
+    },
+    compass: {
+      position: 'absolute',
+      left: 18,
       width: 44,
       height: 44,
       borderRadius: 22,

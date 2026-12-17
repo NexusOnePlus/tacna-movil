@@ -1,12 +1,25 @@
-import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native';
+import { GeoJSONSource, Images, Layer, Marker } from '@maplibre/maplibre-react-native';
 import { memo, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { PLACE_CATEGORY_LABEL, type Place, type PlaceCategory } from '@/domain/place';
 import { CATEGORY_COLOR } from '@/features/places/places-screen';
+import { lighten } from '@/lib/color';
 import { mapLabel } from '@/lib/text';
 import { useDark, useSettings } from '@/features/settings/settings-provider';
 import { useMapPack } from './map-pack';
+
+/** Iconos SDF por categoría: se registran en el mapa y se tiñen con el color del lugar. */
+const PLACE_IMAGES = {
+  'place-icon-terminal': { source: require('@/assets/place-icons/terminal.png'), sdf: true },
+  'place-icon-plaza': { source: require('@/assets/place-icons/plaza.png'), sdf: true },
+  'place-icon-mercado': { source: require('@/assets/place-icons/mercado.png'), sdf: true },
+  'place-icon-salud': { source: require('@/assets/place-icons/salud.png'), sdf: true },
+  'place-icon-educacion': { source: require('@/assets/place-icons/educacion.png'), sdf: true },
+  'place-icon-banco': { source: require('@/assets/place-icons/banco.png'), sdf: true },
+  'place-icon-ocio': { source: require('@/assets/place-icons/ocio.png'), sdf: true },
+  'place-icon-servicio': { source: require('@/assets/place-icons/servicio.png'), sdf: true },
+};
 
 export const Points = memo(function Points({ selected }: { selected: Place | null }) {
   const { places } = useMapPack();
@@ -19,21 +32,26 @@ export const Points = memo(function Points({ selected }: { selected: Place | nul
       type: 'FeatureCollection' as const,
       features: places
         .filter((p) => !category || category === p.category)
-        .map((p) => ({
-          type: 'Feature' as const,
-          geometry: { type: 'Point' as const, coordinates: [...p.location] },
-          properties: {
-            name: mapLabel(p.name) || 'Lugar',
-            color: CATEGORY_COLOR[p.category],
-            level: Math.max(12, (p.minZoom ?? 12) - (category ? 2 : 0)),
-          },
-        })),
+        .map((p) => {
+          const color = CATEGORY_COLOR[p.category];
+          return {
+            type: 'Feature' as const,
+            geometry: { type: 'Point' as const, coordinates: [...p.location] },
+            properties: {
+              name: mapLabel(p.name) || 'Lugar',
+              icon: `place-icon-${p.category}`,
+              color: dark ? lighten(color, 0.35) : color,
+              level: Math.max(12, (p.minZoom ?? 12) - (category ? 2 : 0)),
+            },
+          };
+        }),
     }),
-    [places, category]
+    [places, category, dark]
   );
   if (!showPlaces) return null;
   return (
     <>
+      <Images images={PLACE_IMAGES} />
       <GeoJSONSource id="places" data={data}>
         {[12, 13, 14, 15, 16, 17].map((level) => (
           <Layer
@@ -43,7 +61,12 @@ export const Points = memo(function Points({ selected }: { selected: Place | nul
             minzoom={level}
             filter={['==', ['get', 'level'], level]}
             layout={{
-              'text-field': ['concat', '· ', ['get', 'name']],
+              'icon-image': ['get', 'icon'],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.17, 16, 0.21, 19, 0.27],
+              'icon-anchor': 'bottom',
+              'text-field': ['get', 'name'],
+              'text-anchor': 'top',
+              'text-offset': [0, 0.14],
               'text-font': ['Noto Sans Regular'],
               'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 18, 14],
               'text-max-width': 10,
@@ -51,6 +74,9 @@ export const Points = memo(function Points({ selected }: { selected: Place | nul
               'text-allow-overlap': false,
             }}
             paint={{
+              'icon-color': ['get', 'color'],
+              'icon-halo-color': dark ? '#181A20' : '#FFFFFF',
+              'icon-halo-width': 1.4,
               'text-color': dark ? '#ECECF1' : ['get', 'color'],
               'text-halo-width': 1.6,
               'text-halo-color': dark ? '#181A20' : '#FFFFFF',

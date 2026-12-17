@@ -14,12 +14,14 @@ const releases = [
         'Elige el aspecto claro, oscuro o del sistema. El mapa sigue tu elección.',
         'Vuelve a los lugares y líneas recientes o borra el historial en tu teléfono.',
         'Elige el origen o el destino tocando la mira junto a cada campo y luego toca el punto en el mapa.',
+        'Al elegir un destino por voz aparece «Calculando ruta» antes de abrir los buses sugeridos.',
       ],
       Changes: [
-        'Aparecen más lugares al acercarte. Filtra por categoría u oculta todos los puntos.',
+        'Aparecen más lugares al acercarte, cada uno con su icono por categoría. Filtra u oculta todos los puntos.',
         'Di tu destino una vez. Cuando termines, elige una coincidencia y toca Ver rutas.',
         'La pantalla de inicio muestra el logo de Tacna Móvil. En Rutas puedes identificar la 2B por su imagen.',
         'Las rutas y los tramos del viaje llevan flechas de dirección que se espacian según el zoom.',
+        'Si giras el mapa aparece una brújula a la izquierda; tócala para volver al norte.',
       ],
       Fixes: [
         'El micrófono se alinea con la barra inferior, incluso en pantallas estrechas.',

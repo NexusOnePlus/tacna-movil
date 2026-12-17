@@ -26,6 +26,7 @@ import {
   useMapPick,
 } from '@/features/places/map-pick';
 import { useRoutes } from '@/features/transit/use-routes';
+import { CALCULATING_MIN_MS, CalculatingRouteOverlay } from '@/features/trips/calculating-route';
 import { openTrip } from '@/features/trips/trip-store';
 import { readableInk } from '@/lib/color';
 import { distanceBetween } from '@/lib/geo';
@@ -69,6 +70,11 @@ export function TripPlannerScreen() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<readonly Trip[] | null>(null);
   const [searched, setSearched] = useState(false);
+  /** Flujo de voz: se muestra "Calculando ruta" hasta abrir el viaje o fallar. */
+  const [calculating, setCalculating] = useState(Boolean(destino));
+  const [placesLoaded, setPlacesLoaded] = useState(false);
+  const voiceStartedAt = useRef(0);
+  const alive = useRef(true);
   const mapPick = useMapPick();
 
   /* eslint-disable react-hooks/set-state-in-effect -- aplicar el punto elegido en el mapa es una respuesta externa */
@@ -86,13 +92,15 @@ export function TripPlannerScreen() {
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Al salir del buscador se descarta cualquier punto pendiente del mapa.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    voiceStartedAt.current = Date.now();
+    return () => {
+      alive.current = false;
       cancelMapPick();
       clearMapPick();
-    },
-    []
-  );
+    };
+  }, []);
 
   const pickOnMap = (field: Exclude<Picking, null>) => {
     Keyboard.dismiss();
@@ -108,13 +116,16 @@ export function TripPlannerScreen() {
       .then((items) => {
         if (cancelled) return;
         setPlaces(items);
+        setPlacesLoaded(true);
         if (destino) {
           const place = items.find((item) => item.id === destino);
           if (place) setDestination(place);
         }
       })
       .catch((cause: unknown) => {
-        if (!cancelled) setPlacesError(cause instanceof Error ? cause.message : String(cause));
+        if (cancelled) return;
+        setPlacesLoaded(true);
+        setPlacesError(cause instanceof Error ? cause.message : String(cause));
       });
 
     return () => {
@@ -205,16 +216,31 @@ export function TripPlannerScreen() {
     }
   }, [origin, destination, routes, router]);
 
-  // Voz: destino + ubicación actual -> mostrar opciones sin pasar por el formulario.
+  // Voz: destino + ubicación actual -> calcular y abrir el viaje sin pasar por el formulario.
   useEffect(() => {
     if (autoSearched.current || !destino || !origin || !destination) return;
     autoSearched.current = true;
-    // El setState de search() ocurre después de tener los dos puntos.
-    search();
-  }, [destino, origin, destination, search]);
+    setCalculating(true);
+    const trips = planTrips(routes, origin.location, destination.location);
+    const remaining = Math.max(0, voiceStartedAt.current + CALCULATING_MIN_MS - Date.now());
+    setTimeout(() => {
+      if (!alive.current) return;
+      if (trips.length > 0) {
+        openTrip(origin, destination, trips);
+        if (router.canGoBack()) router.back();
+        else router.replace('/');
+        return;
+      }
+      setResults(trips);
+      setSearched(true);
+      setCalculating(false);
+    }, remaining);
+  }, [destino, origin, destination, routes, router]);
 
   const samePlace = Boolean(origin && destination && origin.id === destination.id);
   const routesWithStops = routes.filter((route) => route.stops.length > 0).length;
+  const showCalculating =
+    calculating && !placesError && !locationError && !(placesLoaded && !destination);
 
   return (
     <View style={styles.screen}>
@@ -405,6 +431,7 @@ export function TripPlannerScreen() {
           </Text>
         )}
       </ScrollView>
+      <CalculatingRouteOverlay visible={showCalculating} destination={destination?.name} />
     </View>
   );
 }

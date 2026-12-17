@@ -23,6 +23,7 @@ import { MicIcon } from '@/components/icons/mic-icon';
 import type { Place } from '@/domain/place';
 import { planTrips } from '@/domain/trip-planner';
 import { useRoutes } from '@/features/transit/use-routes';
+import { CALCULATING_MIN_MS, CalculatingRoute } from '@/features/trips/calculating-route';
 import { openTrip } from '@/features/trips/trip-store';
 import { useServices } from '@/services/services-provider';
 
@@ -52,6 +53,8 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
   const [error, setError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Destino que se está calculando; mientras tanto se muestra la pantalla de espera. */
+  const [calculating, setCalculating] = useState<Place | null>(null);
 
   const level = useSharedValue(0);
   useSpeechRecognitionEvent('volumechange', ({ value }) => {
@@ -140,6 +143,7 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
   }
 
   function close() {
+    if (calculating) return;
     ExpoSpeechRecognitionModule.stop();
     onClose();
   }
@@ -152,35 +156,44 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
     matches.find((place) => place.id === selectedId) ?? (matches.length === 1 ? matches[0] : null);
 
   async function send() {
-    if (!selected) return;
+    if (!selected || calculating) return;
     remember(selected);
     ExpoSpeechRecognitionModule.stop();
-    onClose();
+    setCalculating(selected);
+    const startedAt = Date.now();
 
+    let origin: Place | null = null;
     const permission = await Location.getForegroundPermissionsAsync();
     if (permission.granted) {
       try {
         const position = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
         });
-        const origin: Place = {
+        origin = {
           id: 'current-location',
           name: 'Mi ubicación',
           category: 'servicio',
           address: 'Ubicación actual',
           location: [position.coords.longitude, position.coords.latitude],
         };
-        const trips = planTrips(routes, origin.location, selected.location);
-        if (trips.length > 0) {
-          openTrip(origin, selected, trips);
-          return;
-        }
       } catch {
         // Sin GPS se cae al formulario.
       }
     }
 
-    router.push({ pathname: '/planificar', params: { destino: selected.id } });
+    const trips = origin ? planTrips(routes, origin.location, selected.location) : [];
+    const remaining = Math.max(0, startedAt + CALCULATING_MIN_MS - Date.now());
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, remaining);
+    });
+
+    if (origin && trips.length > 0) {
+      openTrip(origin, selected, trips);
+    } else {
+      router.push({ pathname: '/planificar', params: { destino: selected.id } });
+    }
+    onClose();
+    setCalculating(null);
   }
 
   return (
@@ -202,6 +215,9 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
         <View style={styles.tint} pointerEvents="none" />
         {visible && <Dust dark={dark} />}
 
+        {calculating ? (
+          <CalculatingRoute destination={calculating.name} />
+        ) : (
         <View
           style={[
             styles.content,
@@ -322,11 +338,8 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
               <MicIcon size={30} color={dark ? 'white' : 'black'} />
             )}
           </Pressable>
-          <View style={styles.actions}>
-            <Pressable onPress={close} style={styles.secondary}>
-              <Text style={styles.secondaryText}>Cancelar</Text>
-            </Pressable>
-            {matches.length > 0 && (
+          {matches.length > 0 && (
+            <View style={styles.actions}>
               <Pressable
                 onPress={() => void send()}
                 disabled={!selected}
@@ -334,14 +347,15 @@ export function VoiceSheet({ visible, onClose, blurTarget }: VoiceSheetProps) {
               >
                 <Text style={styles.primaryText}>Ver rutas</Text>
               </Pressable>
-            )}
-          </View>
+            </View>
+          )}
 
           <Text style={styles.footnote}>
             Reconocimiento de voz del dispositivo. La disponibilidad sin conexión depende del
             dispositivo.
           </Text>
         </View>
+        )}
       </View>
     </Modal>
   );
@@ -472,19 +486,6 @@ const makeStyles = (dark: boolean) =>
     actions: {
       flexDirection: 'row',
       gap: 10,
-    },
-    secondary: {
-      height: 50,
-      paddingHorizontal: 22,
-      borderRadius: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: dark ? 'rgba(28, 28, 30, 0.90)' : 'rgba(255, 255, 255, 0.7)',
-    },
-    secondaryText: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: dark ? '#F5F5F7' : '#010101',
     },
     primary: {
       flex: 1,
