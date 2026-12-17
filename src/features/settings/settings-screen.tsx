@@ -1,3 +1,4 @@
+import { Changelog } from './changelog';
 import { useMapPack } from '@/features/map/map-pack';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
@@ -125,16 +126,9 @@ export function SettingsScreen() {
         <Section title="Historial de cambios">
           <ActionRow
             label={'Versión ' + currentVersion}
-            action={history ? 'Ocultar' : 'Ver cambios'}
-            onPress={() => setHistory(!history)}
+            action="Ver cambios"
+            onPress={() => setHistory(true)}
           />
-          {history && (
-            <Text style={[styles.label, { padding: 18, lineHeight: 24 }]}>
-              {
-                '• Mapa de Tacna y lugares sin conexión.\n• Filtros y detalle según el zoom.\n• Tema claro, oscuro o del sistema.\n• Una frase por búsqueda de voz y opciones de destino.\n• Recientes de rutas y lugares.\n• Nueva pantalla de inicio.\n\n1.0.0\n• Recorridos, paraderos y planificación de viajes.'
-              }
-            </Text>
-          )}
         </Section>
         <Section title="Acerca de">
           <InfoRow label="Aplicación" value={Constants.expoConfig?.name ?? 'Tacna Móvil'} />
@@ -142,6 +136,7 @@ export function SettingsScreen() {
           <InfoRow label="Buses" value={dataSource === 'live' ? 'En vivo (panel)' : 'Simulados'} />
         </Section>
       </ScrollView>
+      <Changelog visible={history} close={() => setHistory(false)} />
     </View>
   );
 }
