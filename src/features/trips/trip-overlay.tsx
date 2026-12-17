@@ -3,6 +3,7 @@ import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { routeArrowLayout, routeArrowPaint } from '@/features/map/route-arrows';
 import { buildRouteGeometry, pointAtDistance } from '@/domain/route-geometry';
 import type { TripLeg } from '@/domain/trip-planner';
 import { distanceBetween, type LngLat } from '@/lib/geo';
@@ -100,6 +101,13 @@ export function TripOverlay({ trip }: { trip: ActiveTrip }) {
               'line-width': 5,
               'line-opacity': 0.95,
             }}
+          />
+          <Layer
+            id={`trip-leg-${index}-arrows`}
+            type="symbol"
+            minzoom={11}
+            layout={routeArrowLayout}
+            paint={routeArrowPaint(leg.route.color ?? WALK)}
           />
         </GeoJSONSource>
       ))}

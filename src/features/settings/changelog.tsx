@@ -13,11 +13,13 @@ const releases = [
         'Descarga el mapa y los lugares desde Ajustes. Tras la primera descarga podrás consultarlos sin conexión.',
         'Elige el aspecto claro, oscuro o del sistema. El mapa sigue tu elección.',
         'Vuelve a los lugares y líneas recientes o borra el historial en tu teléfono.',
+        'Elige el origen o el destino tocando la mira junto a cada campo y luego toca el punto en el mapa.',
       ],
       Changes: [
         'Aparecen más lugares al acercarte. Filtra por categoría u oculta todos los puntos.',
         'Di tu destino una vez. Cuando termines, elige una coincidencia y toca Ver rutas.',
         'La pantalla de inicio muestra el logo de Tacna Móvil. En Rutas puedes identificar la 2B por su imagen.',
+        'Las rutas y los tramos del viaje llevan flechas de dirección que se espacian según el zoom.',
       ],
       Fixes: [
         'El micrófono se alinea con la barra inferior, incluso en pantallas estrechas.',

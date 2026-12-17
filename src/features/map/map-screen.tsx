@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Camera, Map } from '@maplibre/maplibre-react-native';
+import { Camera, Images, Map } from '@maplibre/maplibre-react-native';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { useMemo, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   BackHandler,
   Dimensions,
@@ -11,6 +11,7 @@ import {
   Linking,
   Pressable,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +23,11 @@ import { SearchBar } from '@/components/search-bar';
 import { TripBar } from '@/components/trip-bar';
 import type { BusRoute } from '@/domain/transit';
 import { PlacesScreen } from '@/features/places/places-screen';
+import {
+  cancelMapPick,
+  pickPointOnMap,
+  useMapPick,
+} from '@/features/places/map-pick';
 import { BusCardPanel } from '@/features/routes/bus-card-panel';
 import { RoutesPanel } from '@/features/routes/routes-panel';
 import { useSettings, useDark } from '@/features/settings/settings-provider';
@@ -51,6 +57,7 @@ import type { Place } from '@/domain/place';
 import { useMapPack } from './map-pack';
 import { Points, PlaceFilter } from './points';
 import { mapStyle } from './local-style';
+import { ROUTE_ARROW_IMAGE } from './route-arrows';
 import { Tab } from './tabs';
 import { useFollowCamera } from './use-follow-camera';
 
@@ -58,6 +65,11 @@ type OpenPopup = {
   busId: string;
   /** Queda fija donde se abrió aunque el bus siga avanzando. */
   anchor: LngLat;
+};
+
+/** Imágenes de estilo que usa el mapa (flechas de dirección de las rutas). */
+const MAP_IMAGES = {
+  [ROUTE_ARROW_IMAGE]: { source: require('@/assets/route-arrow.png'), sdf: true },
 };
 
 export function MapScreen() {
@@ -68,10 +80,19 @@ export function MapScreen() {
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const windowHeight = useRef(Dimensions.get('window').height);
   const { settings, update } = useSettings();
-  const { dir } = useMapPack();
+  const { dir, places: placesCatalog } = useMapPack();
+  const mapPick = useMapPick();
+  const pickingField = mapPick.picking;
 
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
   const base = useMemo(() => mapStyle(dark, dir), [dark, dir]);
+
+  // Si se sale del mapa sin elegir (botón atrás), no dejar el modo de selección activo.
+  useFocusEffect(
+    useCallback(() => {
+      return () => cancelMapPick();
+    }, [])
+  );
 
   const [activeTab, setActiveTab] = useState<number>(Tab.Map);
   const [routeId, setRouteId] = useState<string | null>(null);
@@ -241,12 +262,18 @@ export function MapScreen() {
           logo={false}
           attributionPosition={{ top: 8, left: 8 }}
           preferredFramesPerSecond={60}
-          onPress={() => {
+          onPress={(event) => {
+            if (pickingField) {
+              pickPointOnMap(pickingField, event.nativeEvent.lngLat, placesCatalog);
+              router.back();
+              return;
+            }
             setPopup(null);
             setSelectedPlace(null);
           }}
           onRegionIsChanging={onRegionIsChanging}
         >
+          <Images images={MAP_IMAGES} />
           <Camera
             ref={cameraRef}
             initialViewState={{ center: TACNA, zoom: FOLLOW_ZOOM }}
@@ -254,11 +281,12 @@ export function MapScreen() {
             maxZoom={18}
           />
 
-          {!trip && <Points selected={selectedPlace} />}
-          {route && settings.showRoute && !trip && <BusRouteLine route={route} />}
-          {trip && <TripOverlay trip={trip} />}
+          {!trip && <Points selected={pickingField ? null : selectedPlace} />}
+          {route && settings.showRoute && !trip && !pickingField && <BusRouteLine route={route} />}
+          {trip && !pickingField && <TripOverlay trip={trip} />}
 
           {!trip &&
+            !pickingField &&
             buses.map((bus) => (
               <BusMarker
                 key={bus.busId}
@@ -271,7 +299,7 @@ export function MapScreen() {
 
           {userLocation && <UserMarker position={userLocation} />}
 
-          {route && popup && popupBus && !trip && (
+          {route && popup && popupBus && !trip && !pickingField && (
             <BusPopup
               anchor={popup.anchor}
               route={route}
@@ -302,13 +330,14 @@ export function MapScreen() {
         )}
       </BlurTargetView>
 
-      <View
-        style={[styles.overlay, { paddingBottom: insets.bottom + 16 + keyboardInset }]}
-        pointerEvents="box-none"
-      >
-        {activeTab === Tab.Map && !trip && (
-          <TripBar blurTarget={blurTarget} onPress={() => router.push('/planificar')} />
-        )}
+      {!pickingField && (
+        <View
+          style={[styles.overlay, { paddingBottom: insets.bottom + 16 + keyboardInset }]}
+          pointerEvents="box-none"
+        >
+          {activeTab === Tab.Map && !trip && (
+            <TripBar blurTarget={blurTarget} onPress={() => router.push('/planificar')} />
+          )}
 
         {activeTab === Tab.Map && trip && (
           <TripPanel trip={trip} onClose={closeTrip} blurTarget={blurTarget} />
@@ -390,10 +419,39 @@ export function MapScreen() {
             </Pressable>
           </View>
         )}
-      </View>
+        </View>
+      )}
 
-      {activeTab === Tab.Map && !trip && <PlaceFilter top={insets.top + 66} />}
-      {activeTab === Tab.Map && (
+      {pickingField && (
+        <View style={[styles.pickBanner, { top: insets.top + 12 }]}>
+          <View style={styles.pickIcon}>
+            <LocateIcon size={20} color={dark ? '#FFFFFF' : '#010101'} />
+          </View>
+          <View style={styles.pickText}>
+            <Text style={styles.pickTitle}>
+              {pickingField === 'origin' ? 'Elige el origen' : 'Elige el destino'}
+            </Text>
+            <Text style={styles.pickHint}>Toca un punto en el mapa</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancelar elegir en el mapa"
+            hitSlop={8}
+            onPress={() => {
+              cancelMapPick();
+              router.back();
+            }}
+            style={({ pressed }) => [styles.pickCancel, pressed && styles.pickCancelPressed]}
+          >
+            <Text style={styles.pickCancelText}>Cancelar</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {activeTab === Tab.Map && !trip && !pickingField && (
+        <PlaceFilter top={insets.top + 66} />
+      )}
+      {activeTab === Tab.Map && !pickingField && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
@@ -409,7 +467,9 @@ export function MapScreen() {
         </Pressable>
       )}
 
-      <VoiceSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} blurTarget={blurTarget} />
+      {!pickingField && (
+        <VoiceSheet visible={voiceOpen} onClose={() => setVoiceOpen(false)} blurTarget={blurTarget} />
+      )}
     </View>
   );
 }
@@ -475,6 +535,57 @@ const makeStyles = (dark: boolean) =>
       bottom: 0,
       alignItems: 'center',
       gap: 26,
+    },
+    pickBanner: {
+      position: 'absolute',
+      left: 18,
+      right: 18,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      backgroundColor: dark ? 'rgba(28, 28, 30, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+      shadowColor: '#000000',
+      shadowOpacity: 0.18,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 6,
+    },
+    pickIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.06)',
+    },
+    pickText: {
+      flex: 1,
+    },
+    pickTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: dark ? '#F5F5F7' : '#010101',
+    },
+    pickHint: {
+      fontSize: 12,
+      color: dark ? 'rgba(255, 255, 255, 0.65)' : 'rgba(0, 0, 0, 0.5)',
+    },
+    pickCancel: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.06)',
+    },
+    pickCancelPressed: {
+      opacity: 0.7,
+    },
+    pickCancelText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: dark ? '#64B5FF' : '#0063CC',
     },
   });
 const lightStyles = makeStyles(false);

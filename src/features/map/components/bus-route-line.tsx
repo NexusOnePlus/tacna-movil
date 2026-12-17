@@ -3,6 +3,8 @@ import { useMemo } from 'react';
 
 import type { BusRoute } from '@/domain/transit';
 
+import { routeArrowLayout, routeArrowPaint } from '../route-arrows';
+
 const LINE = '#1B63D6';
 
 export function BusRouteLine({ route }: { route: BusRoute }) {
@@ -30,6 +32,13 @@ export function BusRouteLine({ route }: { route: BusRoute }) {
         type="line"
         layout={{ 'line-cap': 'round', 'line-join': 'round' }}
         paint={{ 'line-color': color, 'line-width': 4.5, 'line-opacity': 0.85 }}
+      />
+      <Layer
+        id={`route-${route.id}-arrows`}
+        type="symbol"
+        minzoom={11}
+        layout={routeArrowLayout}
+        paint={routeArrowPaint(color)}
       />
     </GeoJSONSource>
   );

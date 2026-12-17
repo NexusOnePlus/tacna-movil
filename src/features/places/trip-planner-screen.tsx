@@ -3,13 +3,28 @@ import { Recent, remember } from '@/features/places/recent';
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArrowLeftIcon } from '@/components/icons/arrow-left-icon';
+import { LocateIcon } from '@/components/icons/locate-icon';
 import { SearchIcon } from '@/components/icons/search-icon';
 import { matchesPlace, PLACE_CATEGORY_LABEL, type Place, type PlaceCategory } from '@/domain/place';
 import { planTrips, type Trip, type TripLeg } from '@/domain/trip-planner';
+import {
+  cancelMapPick,
+  clearMapPick,
+  startMapPick,
+  useMapPick,
+} from '@/features/places/map-pick';
 import { useRoutes } from '@/features/transit/use-routes';
 import { openTrip } from '@/features/trips/trip-store';
 import { readableInk } from '@/lib/color';
@@ -54,6 +69,36 @@ export function TripPlannerScreen() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<readonly Trip[] | null>(null);
   const [searched, setSearched] = useState(false);
+  const mapPick = useMapPick();
+
+  /* eslint-disable react-hooks/set-state-in-effect -- aplicar el punto elegido en el mapa es una respuesta externa */
+  useEffect(() => {
+    if (!mapPick.picked) return;
+    const { field, place } = mapPick.picked;
+    if (field === 'origin') setOrigin(place);
+    else setDestination(place);
+    setPicking(null);
+    setQuery('');
+    setResults(null);
+    setSearched(false);
+    clearMapPick();
+  }, [mapPick.picked]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Al salir del buscador se descarta cualquier punto pendiente del mapa.
+  useEffect(
+    () => () => {
+      cancelMapPick();
+      clearMapPick();
+    },
+    []
+  );
+
+  const pickOnMap = (field: Exclude<Picking, null>) => {
+    Keyboard.dismiss();
+    startMapPick(field);
+    router.push('/');
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -203,6 +248,7 @@ export function TripPlannerScreen() {
             placeholder="Elige el punto de partida"
             accent="#22A06B"
             onPress={() => openingPicker('origin')}
+            onPickOnMap={() => pickOnMap('origin')}
           />
           <View style={styles.divider} />
           <Field
@@ -211,6 +257,7 @@ export function TripPlannerScreen() {
             placeholder="Elige a dónde vas"
             accent="#D64545"
             onPress={() => openingPicker('destination')}
+            onPickOnMap={() => pickOnMap('destination')}
           />
         </View>
 
@@ -368,30 +415,43 @@ function Field({
   placeholder,
   accent,
   onPress,
+  onPickOnMap,
 }: {
   label: string;
   value?: string;
   placeholder: string;
   accent: string;
   onPress: () => void;
+  onPickOnMap: () => void;
 }) {
   const dark = useDark();
   const styles = dark ? darkStyles : lightStyles;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [styles.field, pressed && styles.rowPressed]}
-    >
-      <View style={[styles.dot, { backgroundColor: accent }]} />
-      <View style={styles.fieldText}>
-        <Text style={styles.fieldLabel}>{label}</Text>
-        <Text style={[styles.fieldValue, !value && styles.fieldPlaceholder]} numberOfLines={1}>
-          {value ?? placeholder}
-        </Text>
-      </View>
-    </Pressable>
+    <View style={styles.fieldRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={({ pressed }) => [styles.field, pressed && styles.rowPressed]}
+      >
+        <View style={[styles.dot, { backgroundColor: accent }]} />
+        <View style={styles.fieldText}>
+          <Text style={styles.fieldLabel}>{label}</Text>
+          <Text style={[styles.fieldValue, !value && styles.fieldPlaceholder]} numberOfLines={1}>
+            {value ?? placeholder}
+          </Text>
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Elegir ${label.toLowerCase()} en el mapa`}
+        hitSlop={8}
+        onPress={onPickOnMap}
+        style={({ pressed }) => [styles.pickOnMap, pressed && styles.rowPressed]}
+      >
+        <LocateIcon size={20} color={dark ? '#64B5FF' : '#1B63D6'} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -518,11 +578,25 @@ const makeStyles = (dark: boolean) =>
       backgroundColor: dark ? '#1C1C1E' : '#FFFFFF',
       paddingHorizontal: 16,
     },
+    fieldRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
     field: {
+      flex: 1,
       minHeight: 62,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
+    },
+    pickOnMap: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
     },
     fieldText: {
       flex: 1,
